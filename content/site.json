@@ -1,0 +1,231 @@
+{
+  "site": {
+    "domain": "524070.xyz",
+    "baseUrl": "https://524070.xyz",
+    "code": "524070",
+    "seal": "弈",
+    "author": {
+      "zh": "524070",
+      "en": "524070"
+    },
+    "locales": {
+      "zh": {
+        "lang": "zh-CN",
+        "path": "/",
+        "altPath": "/en/",
+        "altLabel": "EN",
+        "title": "524070 · 方寸棋局",
+        "description": "524070 的个人主页与项目门户：Vibe Coding 实践者与架构探索者，以东方围棋为意象安放数字实验与建站手记。",
+        "tagline": "方寸之间，落子无悔",
+        "dragHint": "拖拽旋转棋盘 · 点击落子观局",
+        "backHint": "轻触棋子或按 Esc 落子归位",
+        "backButton": "返回棋局",
+        "navLabel": "棋盘落子导航",
+        "plainHint": "静阅版"
+      },
+      "en": {
+        "lang": "en",
+        "path": "/en/",
+        "altPath": "/",
+        "altLabel": "中文",
+        "title": "524070 · The Go Board",
+        "description": "Personal portal of 524070 — a Vibe Coding explorer and systems architecture learner. An interactive Go-inspired space for digital experiments and notes.",
+        "tagline": "Every stone shapes the board.",
+        "dragHint": "Drag to rotate · Click a stone to explore",
+        "backHint": "Click the stone or press Esc to return",
+        "backButton": "Back to board",
+        "navLabel": "Go board sections",
+        "plainHint": "Plain view"
+      }
+    }
+  },
+  "stones": [
+    {
+      "id": "tianyuan",
+      "color": "black",
+      "grid": [0, 0],
+      "seal": {
+        "zh": "天元",
+        "en": "TIANYUAN"
+      },
+      "title": {
+        "zh": "关于我",
+        "en": "About"
+      },
+      "coordLabel": {
+        "zh": "五之五 · 天元",
+        "en": "5-5 · Center"
+      },
+      "body": {
+        "zh": "你好，我是 524070。一名 Vibe Coding 爱好者与架构思维学习者。不执着于堆砌复杂代码，更在意系统如何清晰运转、边界如何优雅划定。这里是我第一方对外开放的数字棋盘，用来安放建站手记与未来的每一次实验。",
+        "en": "Hello, I am 524070 — a Vibe Coding enthusiast and student of systems architecture. Rather than chasing unnecessary complexity, I care about clear boundaries, resilient design, and ideas that actually ship. This Go board is my first public corner on the web."
+      },
+      "tags": {
+        "zh": ["Vibe Coding", "架构思维", "极简自托管", "数字实验"],
+        "en": ["Vibe Coding", "Architecture", "Self-Hosted", "Digital Lab"]
+      },
+      "links": []
+    },
+    {
+      "id": "notes",
+      "color": "white",
+      "grid": [-2, -2],
+      "seal": {
+        "zh": "手谈",
+        "en": "NOTES"
+      },
+      "title": {
+        "zh": "手谈录",
+        "en": "Field Notes"
+      },
+      "coordLabel": {
+        "zh": "三之三 · 星位",
+        "en": "3-3 · Star"
+      },
+      "body": {
+        "zh": "古人称对弈为“手谈”。这里收录我从零折腾主机安全、理解网络网关与搭建第一个公开网站的架构复盘。点击下方篇目，可在棋局之中直接展卷阅读。",
+        "en": "Go is traditionally called 'hand-talk' (Shoudan). Here I keep concise architectural notes from hardening a small VPS, designing a hidden-origin gateway, and launching my first public site."
+      },
+      "isArticles": true,
+      "links": []
+    },
+    {
+      "id": "post",
+      "color": "black",
+      "grid": [2, -2],
+      "seal": {
+        "zh": "驿站",
+        "en": "POST"
+      },
+      "title": {
+        "zh": "驿站与联系",
+        "en": "Contact"
+      },
+      "coordLabel": {
+        "zh": "七之三 · 星位",
+        "en": "7-3 · Star"
+      },
+      "body": {
+        "zh": "暂未公开外部社交账号，亦不设喧闹的留言墙。暂居方寸之间，专注打磨手头的小系统。待日后时机成熟，会在此添上专属的联系通道，静候有缘人。",
+        "en": "No public social profiles or noisy comment feeds for now. Staying focused in a quiet corner while building small, durable systems. Direct channels will be placed here when the time is right."
+      },
+      "tags": {
+        "zh": ["静候有缘", "524070.xyz"],
+        "en": ["Quiet Mode", "524070.xyz"]
+      },
+      "links": []
+    },
+    {
+      "id": "portal",
+      "color": "white",
+      "grid": [-2, 2],
+      "seal": {
+        "zh": "本局",
+        "en": "SITE"
+      },
+      "title": {
+        "zh": "524070.xyz 主站",
+        "en": "524070.xyz Portal"
+      },
+      "coordLabel": {
+        "zh": "三之七 · 星位",
+        "en": "3-7 · Star"
+      },
+      "status": {
+        "zh": "已落子 · 运行中",
+        "en": "Live"
+      },
+      "body": {
+        "zh": "你此刻正身处其中。这是一座纯静态、零后端内存占用的双语门户：前台以 WebGL 像素抖动渲染东方围棋棋局，后台以 Cloudflare CDN + Caddy 源站隐身网关承接公网流量，并保留完整的纯文本渐进增强降级。",
+        "en": "You are standing on it right now. A zero-backend, bilingual static portal: a WebGL Bayer-dithered Go board on the front, served through Cloudflare CDN and a locked-down Caddy origin gateway, with full semantic HTML fallback."
+      },
+      "links": [
+        {
+          "label": {
+            "zh": "阅读本局架构设计手记 →",
+            "en": "Read the architecture note →"
+          },
+          "articleSlug": "why-static-go"
+        }
+      ]
+    },
+    {
+      "id": "lab-one",
+      "color": "black",
+      "grid": [2, 2],
+      "seal": {
+        "zh": "壹号",
+        "en": "LAB I"
+      },
+      "title": {
+        "zh": "待落子 · 壹",
+        "en": "Next Stone · I"
+      },
+      "coordLabel": {
+        "zh": "七之七 · 星位",
+        "en": "7-7 · Star"
+      },
+      "status": {
+        "zh": "筹备中",
+        "en": "In Preparation"
+      },
+      "body": {
+        "zh": "为下一个独立子域名小工具预留的星位。未来会延续轻量、克制、低资源占用的工程原则，解决一个真实而具体的小问题。",
+        "en": "A reserved star point for the next standalone subdomain utility — built with the same lightweight, disciplined architecture to solve one concrete everyday problem."
+      },
+      "links": []
+    },
+    {
+      "id": "lab-two",
+      "color": "white",
+      "grid": [0, 3],
+      "seal": {
+        "zh": "贰号",
+        "en": "LAB II"
+      },
+      "title": {
+        "zh": "待落子 · 贰",
+        "en": "Next Stone · II"
+      },
+      "coordLabel": {
+        "zh": "五之八 · 边星",
+        "en": "5-8 · Edge"
+      },
+      "status": {
+        "zh": "构思中",
+        "en": "Exploring"
+      },
+      "body": {
+        "zh": "棋局才刚刚开始，留白本身也是布局的一部分。这里留给未来更具互动性的实验项目——或许是一个可视化架构沙盘，或许是一方轻量知识库。",
+        "en": "The game has only just begun, and open space is part of the strategy. Reserved for a future interactive experiment — perhaps a visual architecture sandbox or a minimalist knowledge vault."
+      },
+      "links": []
+    }
+  ],
+  "articles": [
+    {
+      "slug": "vps-hardening",
+      "date": "2026-12-01",
+      "title": {
+        "zh": "从零到公网：一台轻量 VPS 的安全加固与源站隐身",
+        "en": "From Zero to Public: Hardening a Small VPS & Hiding the Origin"
+      },
+      "summary": {
+        "zh": "在写下第一行网站代码之前，先用最小权限、源站隐身与分层网关为 2.4G 轻量主机筑牢底座。",
+        "en": "Before writing a single line of web code, building a resilient foundation with least privilege, origin cloaking, and a modular gateway."
+      }
+    },
+    {
+      "slug": "why-static-go",
+      "date": "2026-12-01",
+      "title": {
+        "zh": "为何落子于此：关于极简、纯静态与东方棋局的设计思考",
+        "en": "Why This Board: Thoughts on Minimalism, Static Architecture & Go"
+      },
+      "summary": {
+        "zh": "为什么第一个对外网站选择零后端纯静态架构，并用玄墨宣纸与围棋落子来组织信息？",
+        "en": "Why my first public website uses a zero-backend static architecture and organizes information as stones on a Go board."
+      }
+    }
+  ]
+}
