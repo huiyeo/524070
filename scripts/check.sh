@@ -46,7 +46,16 @@ for idx, line in enumerate(frag.splitlines(), 1):
         if not any(guard in base for guard in ("max(", "clamp(", "abs(")):
             raise SystemExit(f"Unguarded GLSL pow() base on FRAG_SRC line {idx}: {line.strip()}")
 
-print("  GLSL checks passed.")
+# 3. Verify GitHub workflows use actions/checkout@v7+ (required by SHA-256 repo)
+for wf in sorted(Path(".github/workflows").glob("*.y*ml")):
+    for idx, line in enumerate(wf.read_text(encoding="utf-8").splitlines(), 1):
+        m = re.search(r"actions/checkout@v(\d+)", line)
+        if m and int(m.group(1)) < 7:
+            raise SystemExit(
+                f"{wf}:{idx} uses actions/checkout@v{m.group(1)}; SHA-256 repo requires @v7+"
+            )
+
+print("  GLSL and workflow checks passed.")
 PY
 
 echo "[4/4] Running test suite..."

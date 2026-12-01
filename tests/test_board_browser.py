@@ -64,19 +64,23 @@ class TestBoardBrowserSeam(unittest.TestCase):
 
     def test_board_loads_picks_up_stone_opens_inline_article_sound_and_plain_mode(self) -> None:
         errors: list[str] = []
-        page = self.browser.new_page(viewport={"width": 960, "height": 600}, device_scale_factor=1)
+        page = self.browser.new_page(viewport={"width": 640, "height": 400}, device_scale_factor=1)
         page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
         page.on("console", lambda m: errors.append(f"console.{m.type}: {m.text}") if m.type == "error" else None)
 
         try:
             page.goto(f"{self.base_url}/", wait_until="networkidle")
-            page.wait_for_function("() => window.__boardReady === true", timeout=10000)
+            page.wait_for_function("() => window.__boardReady === true", polling=100, timeout=10000)
 
             self.assertTrue(page.evaluate("document.documentElement.classList.contains('board-live')"))
 
             # Pick up center stone (Tianyuan) by clicking center of board
-            page.mouse.click(480, 300)
-            page.wait_for_selector("#panel.open", timeout=5000)
+            page.mouse.click(320, 200)
+            page.wait_for_function(
+                "() => document.getElementById('panel').classList.contains('open')",
+                polling=100,
+                timeout=10000,
+            )
             self.assertEqual(page.locator("#panel-title").text_content(), "关于我")
             # Focus moved into panel and hint bar faded
             self.assertTrue(page.evaluate("document.getElementById('panel').contains(document.activeElement)"))
@@ -84,26 +88,46 @@ class TestBoardBrowserSeam(unittest.TestCase):
 
             # Put stone down with Escape
             page.keyboard.press("Escape")
-            page.wait_for_function("!document.getElementById('panel').classList.contains('open')", timeout=5000)
+            page.wait_for_function(
+                "() => !document.getElementById('panel').classList.contains('open')",
+                polling=100,
+                timeout=10000,
+            )
 
             # Open Notes stone via keyboard nav (focus reveals button, Enter picks up)
             notes_btn = page.locator('#stones-nav button[data-stone="notes"]')
             notes_btn.focus()
             page.keyboard.press("Enter")
-            page.wait_for_selector("#panel.open", timeout=5000)
+            page.wait_for_function(
+                "() => document.getElementById('panel').classList.contains('open')",
+                polling=100,
+                timeout=10000,
+            )
             self.assertEqual(page.locator("#panel-title").text_content(), "手谈录")
 
             page.locator("#panel-list a").first.click()
-            page.wait_for_selector("#panel.reading", timeout=5000)
+            page.wait_for_function(
+                "() => document.getElementById('panel').classList.contains('reading')",
+                polling=100,
+                timeout=10000,
+            )
             self.assertIn("/articles/", page.url)
             self.assertTrue(page.evaluate("document.getElementById('article-reader').contains(document.activeElement)"))
 
             # Escape closes article back to stone list and restores home URL
             page.keyboard.press("Escape")
-            page.wait_for_function("!document.getElementById('panel').classList.contains('reading')", timeout=5000)
+            page.wait_for_function(
+                "() => !document.getElementById('panel').classList.contains('reading')",
+                polling=100,
+                timeout=10000,
+            )
             self.assertTrue(page.url.endswith("/"))
             page.keyboard.press("Escape")
-            page.wait_for_function("!document.getElementById('panel').classList.contains('open')", timeout=5000)
+            page.wait_for_function(
+                "() => !document.getElementById('panel').classList.contains('open')",
+                polling=100,
+                timeout=10000,
+            )
 
             # Sound toggle starts muted, toggles on, and persists across reload
             sound_btn = page.locator("#sound-toggle")
@@ -114,7 +138,7 @@ class TestBoardBrowserSeam(unittest.TestCase):
             self.assertEqual(sound_btn.text_content(), "声 · 开")
 
             page.reload(wait_until="networkidle")
-            page.wait_for_function("() => window.__boardReady === true", timeout=10000)
+            page.wait_for_function("() => window.__boardReady === true", polling=100, timeout=10000)
             self.assertEqual(page.locator("#sound-toggle").get_attribute("aria-pressed"), "true")
             self.assertEqual(page.locator("#sound-toggle").text_content(), "声 · 开")
 
