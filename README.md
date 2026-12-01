@@ -1,6 +1,6 @@
 # 524070.xyz
 
-玄墨宣纸朱砂风格的 3D 抖动像素中国围棋个人门户（中英双语、纯静态零依赖）。
+「玻璃苔庭」光学玻璃与苔藓寒砂焦散微景观风格的 3D 循环围棋个人门户（中英双语、纯静态零依赖）。
 
 ## 目录结构
 
@@ -13,10 +13,10 @@
 │   ├── site.json           # 站点元数据、6 枚棋子布局与中英双语文案
 │   └── articles/           # 中英双语 Markdown 文章（<slug>.zh.md / .en.md）
 ├── src/assets/
-│   ├── board.js            # WebGL Raymarched 3D 围棋 + 4x4 Bayer 像素抖动引擎
-│   ├── style.css           # 玄墨/宣纸/朱砂视觉样式与响应式布局
+│   ├── board.js            # WebGL 双层光学玻璃 + 3D 绒感苔丘 + 水波焦散与周期循环棋盘引擎
+│   ├── style.css           # 玻璃苔庭暗室磨砂视觉样式、内嵌阅读器与响应式布局
 │   └── favicon.svg         # 站点图标
-└── tests/                  # Python unittest 测试套件（3 个核心 seams）
+└── tests/                  # Python unittest 测试套件（静态构建、内容完整性、Markdown 与浏览器冒烟）
 ```
 
 ## 本地开发与预览（只需 Python 3.10+）

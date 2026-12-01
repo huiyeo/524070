@@ -323,7 +323,7 @@ def build_home(site_data: dict, articles_by_locale: dict[str, list[dict]], local
         }
         localized_stones.append(item)
         nav_buttons.append(
-            f'<button type="button" data-pieza="{s["id"]}">{html.escape(item["seal"])} · {html.escape(item["title"])}</button>'
+            f'<button type="button" data-stone="{s["id"]}">{html.escape(item["seal"])} · {html.escape(item["title"])}</button>'
         )
 
         # Fallback semantic HTML section
@@ -338,12 +338,15 @@ def build_home(site_data: dict, articles_by_locale: dict[str, list[dict]], local
             sec_links.append(f'<li><a href="{ln["href"]}"{ext}>{html.escape(ln["label"])}</a></li>')
         ul_html = f"<ul>{''.join(sec_links)}</ul>" if sec_links else ""
         fallback_sections.append(
-            f"""<section data-pieza="{s["id"]}">
+            f"""<section data-stone="{s["id"]}">
         <h2><span class="stone-seal">{html.escape(item["seal"])}</span> {html.escape(item["title"])}</h2>
         <p>{html.escape(item["body"])}</p>
         {ul_html}
       </section>"""
         )
+
+    sound_off = loc.get("soundOff", "声 · 静" if locale == "zh" else "Sound · Off")
+    sound_on = loc.get("soundOn", "声 · 开" if locale == "zh" else "Sound · On")
 
     payload = {
         "locale": locale,
@@ -352,6 +355,8 @@ def build_home(site_data: dict, articles_by_locale: dict[str, list[dict]], local
             "dragHint": loc["dragHint"],
             "backHint": loc["backHint"],
             "backButton": loc["backButton"],
+            "soundOff": sound_off,
+            "soundOn": sound_on,
         },
         "stones": localized_stones,
         "articles": articles_by_locale[locale],
@@ -372,15 +377,21 @@ def build_home(site_data: dict, articles_by_locale: dict[str, list[dict]], local
 
     return f"""{head}
 <body>
-  <script>document.documentElement.classList.add("tablero-vivo");</script>
-  <div class="tablero">
+  <script>
+    document.documentElement.classList.add("board-live");
+    window.addEventListener("error", function () {{
+      if (!window.__boardReady) document.documentElement.classList.remove("board-live");
+    }});
+  </script>
+  <div class="board">
     <header class="top-bar">
       <button id="brand-reset" class="brand" type="button" aria-label="{html.escape(loc['title'])}">
         <span class="brand-seal" aria-hidden="true">{html.escape(site['seal'])}</span>
         <span>{html.escape(site['code'])}</span>
       </button>
       <div class="top-actions">
-        <button id="plain-toggle" class="pill-link" type="button">{html.escape(loc['plainHint'])}</button>
+        <button id="sound-toggle" class="pill-link" type="button" aria-pressed="false">{html.escape(sound_off)}</button>
+        <button id="plain-toggle" class="pill-link" type="button" aria-pressed="false">{html.escape(loc['plainHint'])}</button>
         <a class="pill-link" href="{loc['altPath']}" hreflang="{ 'en' if locale == 'zh' else 'zh-CN' }">{html.escape(loc['altLabel'])}</a>
       </div>
     </header>
@@ -388,40 +399,40 @@ def build_home(site_data: dict, articles_by_locale: dict[str, list[dict]], local
     <canvas id="c" aria-hidden="true"></canvas>
     <canvas id="hud" aria-hidden="true"></canvas>
 
-    <nav id="piezas" class="piezas" aria-label="{html.escape(loc['navLabel'])}">
+    <nav id="stones-nav" class="stones-nav" aria-label="{html.escape(loc['navLabel'])}">
       {''.join(nav_buttons)}
     </nav>
 
-    <aside id="rotulo" aria-live="polite">
-      <div class="rotulo-vista">
-        <div class="rotulo-head">
-          <span id="rotulo-seal" class="stone-seal"></span>
-          <span id="rotulo-coord" class="stone-coord"></span>
-          <span id="rotulo-status" class="stone-status" hidden></span>
+    <aside id="panel" class="panel" role="region" aria-live="polite" tabindex="-1">
+      <div class="panel-view">
+        <div class="panel-head">
+          <span id="panel-seal" class="stone-seal"></span>
+          <span id="panel-coord" class="stone-coord"></span>
+          <span id="panel-status" class="stone-status" hidden></span>
         </div>
-        <h2 id="rotulo-title" class="rotulo-title"></h2>
-        <p id="rotulo-body" class="cuerpo"></p>
-        <div id="rotulo-tags" class="tags" hidden></div>
-        <ul id="rotulo-list" class="lista" hidden></ul>
-        <div class="rotulo-actions">
-          <button id="rotulo-back" class="volver" type="button">← {html.escape(loc['backButton'])}</button>
+        <h2 id="panel-title" class="panel-title"></h2>
+        <p id="panel-body" class="panel-body"></p>
+        <div id="panel-tags" class="tags" hidden></div>
+        <ul id="panel-list" class="panel-list" hidden></ul>
+        <div class="panel-actions">
+          <button id="panel-back" class="back-btn" type="button">← {html.escape(loc['backButton'])}</button>
         </div>
       </div>
 
-      <article id="articulo">
-        <div class="articulo-meta">
-          <button id="articulo-back" class="volver" type="button">← {html.escape(loc['backButton'])}</button>
-          <time id="articulo-date" class="articulo-date"></time>
+      <article id="article-reader" class="article-reader" tabindex="-1">
+        <div class="article-meta">
+          <button id="article-back" class="back-btn" type="button">← {html.escape(loc['backButton'])}</button>
+          <time id="article-date" class="article-date"></time>
         </div>
-        <h1 id="articulo-title"></h1>
-        <div id="articulo-body" class="texto"></div>
+        <h1 id="article-title"></h1>
+        <div id="article-body" class="article-prose"></div>
       </article>
       <p id="sr-status" class="sr-only" aria-live="polite"></p>
     </aside>
 
     <div id="hint-bar" class="hint-bar">{html.escape(loc['dragHint'])}</div>
 
-    <main class="secciones">
+    <main class="sections">
       <h1 class="sr-only">{html.escape(loc['title'])}</h1>
       <p class="stone-coord">{html.escape(loc['tagline'])}</p>
       {''.join(fallback_sections)}
@@ -429,7 +440,7 @@ def build_home(site_data: dict, articles_by_locale: dict[str, list[dict]], local
   </div>
 
   <script id="board-data" type="application/json">{payload_json}</script>
-  <script type="module" src="/assets/board.js"></script>
+  <script type="module" src="/assets/board.js" onerror="document.documentElement.classList.remove('board-live')"></script>
 </body>
 </html>
 """
@@ -472,13 +483,13 @@ def build_article_page(site_data: dict, art: dict, locale: str) -> str:
 <body>
   <main class="standalone-article">
     <nav class="standalone-nav">
-      <a class="volver" href="{loc['path']}">← {html.escape(loc['backButton'])}</a>
+      <a class="back-btn" href="{loc['path']}">← {html.escape(loc['backButton'])}</a>
       <a class="pill-link" href="{alt_path}" hreflang="{ 'en' if locale == 'zh' else 'zh-CN' }">{html.escape(loc['altLabel'])}</a>
     </nav>
     <article>
-      <p class="articulo-date">{html.escape(art['date'])}</p>
+      <p class="article-date">{html.escape(art['date'])}</p>
       <h1>{html.escape(art['title'])}</h1>
-      <div class="texto">
+      <div class="article-prose">
         {art['html']}
       </div>
     </article>

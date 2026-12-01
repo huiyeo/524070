@@ -205,6 +205,39 @@ class TestSiteBuildSeam(unittest.TestCase):
             width, height = struct.unpack(">II", png_bytes[16:24])
             self.assertEqual((width, height), (1200, 630))
 
+    def test_homepage_uses_domain_structure_sound_toggle_and_script_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            content_dir, assets_dir, dist_dir = write_minimal_fixture(Path(tmp))
+            build_site(content_dir, assets_dir, dist_dir)
+
+            zh_html = (dist_dir / "index.html").read_text(encoding="utf-8")
+            en_html = (dist_dir / "en" / "index.html").read_text(encoding="utf-8")
+
+            # Domain-aligned HTML hooks (no legacy Spanish identifiers)
+            for legacy in ("tablero-vivo", 'class="tablero"', 'id="piezas"', 'id="rotulo"', 'id="articulo"'):
+                self.assertNotIn(legacy, zh_html)
+            for hook in ('class="board"', 'id="stones-nav"', 'id="panel"', 'id="article-reader"', 'class="sections"'):
+                self.assertIn(hook, zh_html)
+
+            # Sound toggle exists, muted by default, and localized labels are embedded
+            self.assertIn('id="sound-toggle"', zh_html)
+            self.assertIn('aria-pressed="false"', zh_html)
+            zh_payload = json.loads(
+                re.search(r'<script id="board-data" type="application/json">(.*?)</script>', zh_html, re.S).group(1)
+            )
+            en_payload = json.loads(
+                re.search(r'<script id="board-data" type="application/json">(.*?)</script>', en_html, re.S).group(1)
+            )
+            self.assertTrue(zh_payload["ui"]["soundOff"])
+            self.assertTrue(zh_payload["ui"]["soundOn"])
+            self.assertNotEqual(zh_payload["ui"]["soundOff"], en_payload["ui"]["soundOff"])
+
+            # Module script includes load-error fallback to reveal plain semantic HTML
+            self.assertRegex(
+                zh_html,
+                r'<script[^>]+type="module"[^>]+src="/assets/board\.js"[^>]+onerror="[^"]*board-live[^"]*"',
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -17,11 +17,13 @@
         "title": "524070 · 方寸棋局",
         "description": "524070 的个人主页与项目门户：Vibe Coding 实践者与架构探索者，以东方围棋为意象安放数字实验与建站手记。",
         "tagline": "方寸之间，落子无悔",
-        "dragHint": "拖拽旋转棋盘 · 点击落子观局",
-        "backHint": "轻触棋子或按 Esc 落子归位",
-        "backButton": "返回棋局",
-        "navLabel": "棋盘落子导航",
-        "plainHint": "静阅版"
+        "dragHint": "拖动漫游棋盘 · 拈子观局",
+        "backHint": "轻触空处或按 Esc 落子归位",
+        "backButton": "落子归位",
+        "navLabel": "棋盘棋子导航",
+        "plainHint": "静阅版",
+        "soundOff": "声 · 静",
+        "soundOn": "声 · 开"
       },
       "en": {
         "lang": "en",
@@ -31,11 +33,13 @@
         "title": "524070 · The Go Board",
         "description": "Personal portal of 524070 — a Vibe Coding explorer and systems architecture learner. An interactive Go-inspired space for digital experiments and notes.",
         "tagline": "Every stone shapes the board.",
-        "dragHint": "Drag to rotate · Click a stone to explore",
-        "backHint": "Click the stone or press Esc to return",
-        "backButton": "Back to board",
-        "navLabel": "Go board sections",
-        "plainHint": "Plain view"
+        "dragHint": "Drag to wander · Pick up a stone to read",
+        "backHint": "Click empty board or press Esc to set stone down",
+        "backButton": "Set stone down",
+        "navLabel": "Go board stones",
+        "plainHint": "Plain view",
+        "soundOff": "Sound · Off",
+        "soundOn": "Sound · On"
       }
     }
   },
@@ -136,8 +140,8 @@
         "en": "Live"
       },
       "body": {
-        "zh": "你此刻正身处其中。这是一座纯静态、零后端内存占用的双语门户：前台以 WebGL 像素抖动渲染东方围棋棋局，后台以 Cloudflare CDN + Caddy 源站隐身网关承接公网流量，并保留完整的纯文本渐进增强降级。",
-        "en": "You are standing on it right now. A zero-backend, bilingual static portal: a WebGL Bayer-dithered Go board on the front, served through Cloudflare CDN and a locked-down Caddy origin gateway, with full semantic HTML fallback."
+        "zh": "你此刻正身处其中。这是一座纯静态、零后端内存占用的双语门户：前台以 WebGL 呈现悬空光学玻璃棋盘与苔藓寒砂焦散微景观，后台以 Cloudflare CDN + Caddy 源站隐身网关承接公网流量，并保留完整的纯文本渐进增强降级。",
+        "en": "You are standing on it right now. A zero-backend, bilingual static portal: a WebGL optical-glass Go board suspended over velvet moss, raked sand, and fluid caustics on the front, served through Cloudflare CDN and a locked-down Caddy origin gateway, with full semantic HTML fallback."
       },
       "links": [
         {
