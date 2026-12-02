@@ -140,8 +140,8 @@
         "en": "Live"
       },
       "body": {
-        "zh": "你此刻正身处其中。这是一座纯静态、零后端内存占用的双语门户：前台以 WebGL 呈现悬空光学玻璃棋盘与苔藓寒砂焦散微景观，后台以 Cloudflare CDN + Caddy 源站隐身网关承接公网流量，并保留完整的纯文本渐进增强降级。",
-        "en": "You are standing on it right now. A zero-backend, bilingual static portal: a WebGL optical-glass Go board suspended over velvet moss, raked sand, and fluid caustics on the front, served through Cloudflare CDN and a locked-down Caddy origin gateway, with full semantic HTML fallback."
+        "zh": "你此刻正身处其中。这是一座纯静态、零后端内存占用的双语门户：前台以 WebGL 呈现悬空光学玻璃棋盘与苔藓寒砂焦散微景观，通过 GitHub Actions 验证后自动发布至 Cloudflare Workers 全球边缘节点分发，并保留完整的纯文本渐进增强降级。",
+        "en": "You are standing on it right now. A zero-backend, bilingual static portal: a WebGL optical-glass Go board suspended over velvet moss, raked sand, and fluid caustics on the front, verified in GitHub Actions and auto-deployed as static assets on Cloudflare Workers at the edge, with full semantic HTML fallback."
       },
       "links": [
         {
