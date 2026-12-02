@@ -5,6 +5,7 @@ Judgement-call rules for code review. Mechanical checks (syntax, GLSL `pow()` gu
 ## Visual & Shader
 
 - **Cyclic wrap invisibility**: Any element wrapped across the toroidal period (stones, cast shadows, refracted lens caustics, HUD callouts) must reach zero visibility strictly inside `PERIOD / 2 - STONE_R` so wraps occur invisibly in fog.
+- **Static-dynamic shader split**: Pre-bake time-invariant terrain and periodic pattern math into startup GPU textures (`BAKE_*_FRAG`); keep `FRAG_SRC` limited to texture lookups, bounded loops with early distance/visibility culls, and dynamic lighting/interaction, and keep `backdrop-filter` blur radii modest over the live WebGL canvas.
 - **Reduced-motion specificity**: `@media (prefers-reduced-motion: reduce)` selectors must match or exceed the specificity of every animated state selector (e.g., `#panel.open`, not only `#panel`).
 
 ## Interaction & State

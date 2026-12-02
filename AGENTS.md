@@ -18,3 +18,4 @@ Single-context：repo 根目录一个 `GLOSSARY.md` + `docs/adr/`（按需懒创
 
 - Code, build, or shader changes: run `./scripts/check.sh`.
 - Visual, shader, or CSS changes: run `python3 scripts/visual_audit.py` and visually inspect every generated PNG before concluding.
+- Shader or rendering perf changes: run `python3 scripts/perf_audit.py` to compare before/after frame latency.

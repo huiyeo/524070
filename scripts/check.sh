@@ -21,30 +21,51 @@ from pathlib import Path
 
 src = Path("src/assets/board.js").read_text(encoding="utf-8")
 
-# 1. Verify JS and GLSL share identical board geometry constants
+# 1. Verify JS and GLSL share identical board geometry & bake constants
 js_vals = {
     "GRID_STEP": float(re.search(r"const GRID_STEP\s*=\s*([0-9.]+)", src).group(1)),
     "PERIOD_CELLS": int(re.search(r"const PERIOD_CELLS\s*=\s*([0-9]+)", src).group(1)),
     "STONE_R": float(re.search(r"const STONE_R\s*=\s*([0-9.]+)", src).group(1)),
     "STONE_H": float(re.search(r"const STONE_H\s*=\s*([0-9.]+)", src).group(1)),
+    "BED_H_SCALE": float(re.search(r"const BED_H_SCALE\s*=\s*([0-9.]+)", src).group(1)),
 }
 js_vals["PERIOD"] = round(js_vals["PERIOD_CELLS"] * js_vals["GRID_STEP"], 4)
 
-frag = re.search(r"const FRAG_SRC\s*=\s*`(.*?)`;", src, re.S).group(1)
-for key in ("GRID_STEP", "PERIOD", "STONE_R", "STONE_H"):
-    m = re.search(rf"const float {key}\s*=\s*([0-9.]+)", frag)
+shader_blocks = {
+    name: body
+    for name, body in re.findall(
+        r"const\s+(BAKE_[A-Z_]+|FRAG_SRC)\s*=\s*(?:[A-Z_]+\s*\+\s*)?`(.*?)`;",
+        src,
+        re.S,
+    )
+}
+for required in ("BAKE_COMMON_GLSL", "FRAG_SRC"):
+    if required not in shader_blocks:
+        raise SystemExit(f"Missing GLSL shader block: {required}")
+
+for key in ("GRID_STEP", "PERIOD", "STONE_R", "STONE_H", "BED_H_SCALE"):
+    m = re.search(rf"const float {key}\s*=\s*([0-9.]+)", shader_blocks["FRAG_SRC"])
     if not m:
-        raise SystemExit(f"Missing GLSL const float {key}")
+        raise SystemExit(f"Missing GLSL const float {key} in FRAG_SRC")
     glsl_val = float(m.group(1))
     if abs(glsl_val - js_vals[key]) > 1e-4:
-        raise SystemExit(f"Constant drift for {key}: JS={js_vals[key]} vs GLSL={glsl_val}")
+        raise SystemExit(f"Constant drift for {key} in FRAG_SRC: JS={js_vals[key]} vs GLSL={glsl_val}")
 
-# 2. Verify every GLSL pow() base is guarded against negative/zero NaN in WebGL 1
-for idx, line in enumerate(frag.splitlines(), 1):
-    for m in re.finditer(r"\bpow\(([^,\n]+),", line):
-        base = m.group(1).strip()
-        if not any(guard in base for guard in ("max(", "clamp(", "abs(")):
-            raise SystemExit(f"Unguarded GLSL pow() base on FRAG_SRC line {idx}: {line.strip()}")
+for key in ("PERIOD", "BED_H_SCALE"):
+    m = re.search(rf"const float {key}\s*=\s*([0-9.]+)", shader_blocks["BAKE_COMMON_GLSL"])
+    if not m:
+        raise SystemExit(f"Missing GLSL const float {key} in BAKE_COMMON_GLSL")
+    glsl_val = float(m.group(1))
+    if abs(glsl_val - js_vals[key]) > 1e-4:
+        raise SystemExit(f"Constant drift for {key} in BAKE_COMMON_GLSL: JS={js_vals[key]} vs GLSL={glsl_val}")
+
+# 2. Verify every GLSL pow() base across all shaders is guarded against negative/zero NaN in WebGL 1
+for shader_name, shader_body in shader_blocks.items():
+    for idx, line in enumerate(shader_body.splitlines(), 1):
+        for m in re.finditer(r"\bpow\(([^,\n]+),", line):
+            base = m.group(1).strip()
+            if not any(guard in base for guard in ("max(", "clamp(", "abs(")):
+                raise SystemExit(f"Unguarded GLSL pow() base on {shader_name} line {idx}: {line.strip()}")
 
 # 3. Verify GitHub workflows use actions/checkout@v7+ (required by SHA-256 repo)
 for wf in sorted(Path(".github/workflows").glob("*.y*ml")):
@@ -55,7 +76,7 @@ for wf in sorted(Path(".github/workflows").glob("*.y*ml")):
                 f"{wf}:{idx} uses actions/checkout@v{m.group(1)}; SHA-256 repo requires @v7+"
             )
 
-print("  GLSL and workflow checks passed.")
+print(f"  GLSL ({len(shader_blocks)} shaders) and workflow checks passed.")
 PY
 
 echo "[4/4] Running test suite..."
