@@ -238,6 +238,20 @@ class TestSiteBuildSeam(unittest.TestCase):
                 r'<script[^>]+type="module"[^>]+src="/assets/board\.js"[^>]+onerror="[^"]*board-live[^"]*"',
             )
 
+    def test_runtime_fragment_shader_uses_prebaked_textures_instead_of_per_pixel_cellular_loops(self) -> None:
+        board_src = (Path(__file__).resolve().parent.parent / "src" / "assets" / "board.js").read_text(encoding="utf-8")
+        frag_match = re.search(r"const FRAG_SRC\s*=\s*`(.*?)`;", board_src, re.S)
+        self.assertIsNotNone(frag_match)
+        frag_src = frag_match.group(1)
+
+        # Static bed terrain and caustic interference must be sampled from pre-baked textures
+        for sampler in ("uBedTex", "uNormalTex", "uGardenTex", "uCausticTex"):
+            self.assertIn(f"uniform sampler2D {sampler};", frag_src)
+
+        # Prevent regression back to 12x per-pixel Voronoi / finite-difference terrain evaluation
+        for forbidden in ("mossPillowDomes", "calcBedNormal", "evalBed"):
+            self.assertNotIn(forbidden, frag_src)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -19,6 +19,212 @@ void main() {
 }
 `;
 
+const BAKE_SIZE = 512;
+const CAUSTIC_BAKE_SIZE = 256;
+const BED_H_SCALE = 0.22;
+
+const BAKE_COMMON_GLSL = `
+precision highp float;
+
+const float PERIOD = 6.72;
+const float BED_H_SCALE = 0.22;
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(127.1, 311.7));
+  p += dot(p, p + 34.23);
+  return fract(p.x * p.y);
+}
+
+vec2 hash22(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+float noise2T(vec2 uv, float freq) {
+  vec2 p = uv * freq;
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  vec2 i0 = mod(i, freq);
+  vec2 i1 = mod(i + 1.0, freq);
+  return mix(
+    mix(hash21(i0), hash21(vec2(i1.x, i0.y)), f.x),
+    mix(hash21(vec2(i0.x, i1.y)), hash21(i1), f.x),
+    f.y
+  );
+}
+
+float fbm2T(vec2 uv, float freq) {
+  return 0.62 * noise2T(uv, freq) + 0.38 * noise2T(uv + vec2(0.17, 0.31), freq * 2.0);
+}
+
+float mossPillowDomesT(vec2 uv, float freq) {
+  vec2 p = uv * freq;
+  vec2 n = floor(p), f = fract(p);
+  float md = 8.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j));
+      vec2 cell = mod(n + g + freq, freq);
+      vec2 o = hash22(cell) * 0.78 + 0.11;
+      vec2 r = g + o - f;
+      float d = dot(r, r);
+      if (d < md) md = d;
+    }
+  }
+  return sqrt(max(1.0 - clamp(md * 1.45, 0.0, 1.0), 0.0));
+}
+
+float mossMacroT(vec2 uv) {
+  vec2 w = vec2(noise2T(uv + vec2(0.31, 0.0), 3.0), noise2T(uv + vec2(0.0, 0.73), 3.0)) - 0.5;
+  float base = fbm2T(uv + w * (0.75 / PERIOD), 4.0);
+  float edgeClump = (noise2T(uv, 37.0) - 0.5) * 0.095 + (noise2T(uv, 94.0) - 0.5) * 0.04;
+  return base + edgeClump;
+}
+`;
+
+const BAKE_BED_FRAG = BAKE_COMMON_GLSL + `
+uniform vec4 uTune;
+uniform float uBakeSize;
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uBakeSize;
+  float mMacro = mossMacroT(uv);
+  float thresh = uTune.x;
+  float mask = smoothstep(thresh - 0.012, thresh + 0.032, mMacro);
+
+  vec2 relHome = (uv - 0.5) * PERIOD;
+  float flow = fbm2T(uv, 3.0) * 4.2 + length(relHome) * 2.1;
+  float ridge = 1.0 - abs(sin(flow * 16.5));
+  float sandH = ridge * 0.011;
+
+  float pillow = 0.0;
+  float mossH = 0.0;
+  if (mask > 0.001) {
+    float domeBig = mossPillowDomesT(uv, 19.0);
+    float domeMid = mossPillowDomesT(uv + vec2(0.46, 0.46), 43.0);
+    float islandRise = smoothstep(thresh, thresh + 0.20, mMacro);
+    pillow = domeBig * 0.68 + domeMid * 0.32;
+    mossH = (0.025 + islandRise * 0.085 + pillow * 0.085) * mask;
+  }
+
+  float h = mix(sandH, mossH, mask);
+  vec3 lightDir = normalize(vec3(0.60, 0.84, 0.34));
+  float mNear = mossMacroT(uv + lightDir.xz * (0.07 / PERIOD));
+  float overhangShadow = smoothstep(thresh - 0.02, thresh + 0.05, mNear) * (1.0 - mask);
+
+  gl_FragColor = vec4(clamp(h / BED_H_SCALE, 0.0, 1.0), mask, pillow, overhangShadow);
+}
+`;
+
+const BAKE_NORMAL_FRAG = BAKE_COMMON_GLSL + `
+uniform sampler2D uBedTex;
+uniform vec4 uTune;
+uniform float uBakeSize;
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uBakeSize;
+  vec4 bed = texture2D(uBedTex, uv);
+  float mask = bed.g;
+  float pillow = bed.b;
+  float relH = clamp((bed.r * BED_H_SCALE) / 0.16, 0.0, 1.0);
+
+  float eps = mix(0.0085, 0.0075, mask);
+  float du = eps / PERIOD;
+  float hL = texture2D(uBedTex, uv - vec2(du, 0.0)).r * BED_H_SCALE;
+  float hR = texture2D(uBedTex, uv + vec2(du, 0.0)).r * BED_H_SCALE;
+  float hD = texture2D(uBedTex, uv - vec2(0.0, du)).r * BED_H_SCALE;
+  float hU = texture2D(uBedTex, uv + vec2(0.0, du)).r * BED_H_SCALE;
+  vec3 n = normalize(vec3(hL - hR, 2.0 * eps, hD - hU));
+
+  if (mask > 0.05) {
+    float t1 = noise2T(uv, 320.0) - 0.5;
+    float t2 = noise2T(uv, 480.0) - 0.5;
+    float t3 = noise2T(uv + vec2(0.11, 0.27), 320.0) - 0.5;
+    vec3 pile = vec3(t1 * 0.55 + t2 * 0.38, 0.0, t3 * 0.55 + t2 * 0.38);
+    n = normalize(n + pile * (0.72 * mask * uTune.y));
+  }
+
+  vec3 lightDir = normalize(vec3(0.60, 0.84, 0.34));
+  float creviceAO = smoothstep(0.14, 0.86, pillow) * smoothstep(0.06, 0.62, relH);
+  float wrapDiff = clamp((dot(n, lightDir) + 0.32) / 1.32, 0.0, 1.0);
+  float velvetFactor = clamp((0.28 + 0.72 * wrapDiff) * creviceAO * uTune.y * 0.5, 0.0, 1.0);
+
+  gl_FragColor = vec4(n * 0.5 + 0.5, velvetFactor);
+}
+`;
+
+const BAKE_GARDEN_FRAG = BAKE_COMMON_GLSL + `
+uniform sampler2D uBedTex;
+uniform sampler2D uNormalTex;
+uniform vec4 uTune;
+uniform float uBakeSize;
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uBakeSize;
+  vec4 bed = texture2D(uBedTex, uv);
+  vec4 nData = texture2D(uNormalTex, uv);
+  float mask = bed.g;
+  float pillow = bed.b;
+  float overhangShadow = bed.a;
+  float relH = clamp((bed.r * BED_H_SCALE) / 0.16, 0.0, 1.0);
+  vec3 N = normalize(nData.rgb * 2.0 - 1.0);
+  vec3 lightDir = normalize(vec3(0.60, 0.84, 0.34));
+
+  float sandDiff = max(dot(N, lightDir), 0.0);
+  float sandSpark = (noise2T(uv, 320.0) - 0.5) * 0.09 + (noise2T(uv, 480.0) - 0.5) * 0.06;
+  vec3 sandCol = mix(vec3(0.42, 0.415, 0.395), vec3(0.86, 0.845, 0.81), clamp(0.18 + sandDiff * 0.92, 0.0, 1.0)) + sandSpark;
+  sandCol *= (1.0 - overhangShadow * 0.52);
+
+  float tuftA = noise2T(uv, 280.0);
+  float tuftB = noise2T(uv, 460.0);
+  float fiber = tuftA * 0.58 + tuftB * 0.42;
+
+  float creviceAO = smoothstep(0.14, 0.86, pillow) * smoothstep(0.06, 0.62, relH);
+  float mossDiff = max(dot(N, lightDir), 0.0);
+  float wrapDiff = clamp((dot(N, lightDir) + 0.32) / 1.32, 0.0, 1.0);
+
+  vec3 mossAbyss = vec3(0.010, 0.026, 0.014);
+  vec3 mossDeep  = vec3(0.068, 0.148, 0.075);
+  vec3 mossLush  = vec3(0.190, 0.355, 0.112);
+  vec3 mossCrown = vec3(0.455, 0.625, 0.210);
+
+  vec3 mossCol = mix(mossAbyss, mossDeep, clamp(creviceAO * 1.18, 0.0, 1.0));
+  mossCol = mix(mossCol, mossLush, clamp(wrapDiff * creviceAO * (0.48 + 0.62 * fiber), 0.0, 1.0));
+  float fuzzyTips = smoothstep(0.38, 0.86, fiber) * (0.35 + 0.65 * mossDiff) * creviceAO;
+  mossCol = mix(mossCol, mossCrown, clamp(fuzzyTips * 0.78 * uTune.y, 0.0, 0.94));
+
+  vec3 col = mix(sandCol, mossCol, mask);
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+`;
+
+const BAKE_CAUSTIC_FRAG = `
+precision highp float;
+
+uniform float uBakeSize;
+const float TAU = 6.2831853;
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uBakeSize;
+  vec2 p = uv * TAU * 3.0;
+  vec2 w = p;
+  w += 0.45 * vec2(sin(w.y * 1.0 + 0.7), cos(w.x * 1.0 - 0.5));
+  w += 0.24 * vec2(cos(w.y * 2.0 - 1.1), sin(w.x * 2.0 + 0.9));
+  float n1 = clamp(1.0 - abs(sin(w.x) * cos(w.y) + sin(w.x - w.y + 0.6) * 0.48), 0.0, 1.0);
+  float n1sq = n1 * n1;
+  float net1 = n1sq * n1 * sqrt(n1);
+
+  vec2 p2 = uv * TAU * 4.0 + vec2(1.7, -2.3);
+  vec2 w2 = p2 + 0.40 * vec2(sin(p2.y - 0.8), cos(p2.x + 1.2));
+  float n2 = clamp(1.0 - abs(sin(w2.x) * cos(w2.y) + cos(w2.x + w2.y - 0.4) * 0.45), 0.0, 1.0);
+  float n2sq = n2 * n2;
+  float net2 = n2sq * n2 * sqrt(n2);
+
+  gl_FragColor = vec4(net1, net2, 0.0, 1.0);
+}
+`;
+
 const FRAG_SRC = `
 precision highp float;
 
@@ -34,6 +240,10 @@ uniform vec2 uFocus;
 uniform vec3 uCursor;       // xy = world xz, z = 1 if active
 uniform float uAnySelected;
 uniform vec4 uTune;         // x=mossThresh, y=velvetBoost, z=causticStr, w=waterStr
+uniform sampler2D uBedTex;
+uniform sampler2D uNormalTex;
+uniform sampler2D uGardenTex;
+uniform sampler2D uCausticTex;
 
 uniform vec4 uStones[6];      // xyz = center, w = 1 white / 0 black
 uniform vec4 uStoneState[6];  // x = lift, y = hl, z = tilt, w = sel
@@ -45,55 +255,7 @@ const float PERIOD = 6.72;
 const float STONE_R = 0.215;
 const float STONE_H = 0.092;
 const float BED_Y = -0.34;
-
-float hash21(vec2 p) {
-  p = fract(p * vec2(127.1, 311.7));
-  p += dot(p, p + 34.23);
-  return fract(p.x * p.y);
-}
-
-vec2 hash22(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.xx + p3.yz) * p3.zy);
-}
-
-float noise2(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
-    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
-    f.y
-  );
-}
-
-float fbm2(vec2 p) {
-  return 0.62 * noise2(p) + 0.38 * noise2(p * 2.07 + 11.3);
-}
-
-// Hemispherical cellular domes for clustered 3D moss cushions
-float mossPillowDomes(vec2 x) {
-  vec2 n = floor(x), f = fract(x);
-  float md = 8.0;
-  for (int j = -1; j <= 1; j++) {
-    for (int i = -1; i <= 1; i++) {
-      vec2 g = vec2(float(i), float(j));
-      vec2 o = hash22(n + g) * 0.78 + 0.11;
-      vec2 r = g + o - f;
-      float d = dot(r, r);
-      if (d < md) md = d;
-    }
-  }
-  return sqrt(max(1.0 - clamp(md * 1.45, 0.0, 1.0), 0.0));
-}
-
-float mossMacro(vec2 xz) {
-  vec2 w = vec2(noise2(xz * 0.45 + 2.1), noise2(xz * 0.45 + 8.7)) - 0.5;
-  float base = fbm2(xz * 0.54 + w * 0.75);
-  float edgeClump = (noise2(xz * 5.5) - 0.5) * 0.095 + (noise2(xz * 14.0) - 0.5) * 0.04;
-  return base + edgeClump;
-}
+const float BED_H_SCALE = 0.22;
 
 // Unified surface wave gradient + traveling circular waves from put-down & idle stones
 vec3 evalWaveSurface(vec2 p, float t) {
@@ -109,17 +271,24 @@ vec3 evalWaveSurface(vec2 p, float t) {
       float age = uRipples[i].z;
       if (age >= 0.0 && age < 2.2) {
         vec2 d = p - uRipples[i].xy;
-        float r = length(d);
-        float tN = age / 2.2;
-        float front = 0.14 + pow(max(tN, 0.0001), 0.75) * 2.15;
+        float tN = age * (1.0 / 2.2);
+        float stN = sqrt(max(tN, 0.0001));
+        float front = 0.14 + stN * sqrt(stN) * 2.15;
+        float r2 = dot(d, d);
+        float maxR = front + 0.75;
+        if (r2 > maxR * maxR) continue;
+        float r = sqrt(r2);
         float dr = r - front;
+        if (abs(dr) > 0.75) continue;
         float df = dr / (0.20 + tN * 0.16);
-        float env = exp(-df * df) * (1.0 - tN) * (1.0 - tN) * uRipples[i].w;
+        float oneMinus = 1.0 - tN;
+        float env = exp(-df * df) * oneMinus * oneMinus * uRipples[i].w;
         if (env > 0.003) {
           float kw = 24.0;
-          float slope = cos(dr * kw) * env * 0.42;
+          float ang = dr * kw;
+          float slope = cos(ang) * env * 0.42;
           grad += (d / max(r, 0.001)) * slope;
-          ripEnergy += max(-sin(dr * kw), 0.0) * env;
+          ripEnergy += max(-sin(ang), 0.0) * env;
         }
       }
     }
@@ -127,32 +296,25 @@ vec3 evalWaveSurface(vec2 p, float t) {
   return vec3(grad.x, grad.y, ripEnergy);
 }
 
-// Connected curved optical water-caustic interference web
-float fluidCausticVal(vec2 p, float t) {
-  vec2 w1 = p * 2.55;
-  w1 += 0.45 * vec2(sin(w1.y * 1.3 + t * 0.65), cos(w1.x * 1.25 - t * 0.58));
-  w1 += 0.25 * vec2(cos(w1.y * 2.4 - t * 0.85), sin(w1.x * 2.2 + t * 0.78));
-  float net1 = 1.0 - abs(sin(w1.x) * cos(w1.y) + sin(w1.x * 0.7 - w1.y * 0.8 + t * 0.45) * 0.5);
-  net1 = pow(clamp(net1, 0.0, 1.0), 3.4);
-
+// Connected curved optical water-caustic interference web via dual-layer periodic texture
+vec2 fluidCausticNets(vec2 p, float t) {
+  vec2 uv1 = p * 0.135 + vec2(t * 0.018, -t * 0.014);
   mat2 rot = mat2(0.766, -0.643, 0.643, 0.766);
-  vec2 w2 = (rot * p) * 3.15 + vec2(3.7, -2.1);
-  w2 += 0.42 * vec2(sin(w2.y * 1.45 - t * 0.72), cos(w2.x * 1.35 + t * 0.64));
-  float net2 = 1.0 - abs(sin(w2.x) * cos(w2.y) + cos(w2.x * 0.8 + w2.y * 0.6 - t * 0.52) * 0.45);
-  net2 = pow(clamp(net2, 0.0, 1.0), 3.6);
-
-  return clamp(net1 * 0.62 + net2 * 0.58 + net1 * net2 * 0.55, 0.0, 1.25);
+  vec2 uv2 = (rot * p) * 0.125 + vec2(-t * 0.015, t * 0.021) + vec2(0.37, 0.21);
+  float net1 = texture2D(uCausticTex, uv1).r;
+  float net2 = texture2D(uCausticTex, uv2).g;
+  return vec2(net1, net2);
 }
 
-vec3 evalCausticsRGB(vec2 pBed, vec3 lightDir, float t) {
+vec3 evalCausticsRGB(vec2 pBed, vec3 lightDir, float t, vec3 w) {
   vec2 pSurf = pBed + lightDir.xz * (0.34 / max(lightDir.y, 0.3));
-  vec3 w = evalWaveSurface(pSurf, t);
   vec2 pWarp = pSurf - w.xy * 0.28 * uTune.w;
 
-  float disp = 0.011 * uTune.w;
-  float cR = fluidCausticVal(pWarp + vec2(disp, 0.0), t);
-  float cG = fluidCausticVal(pWarp, t);
-  float cB = fluidCausticVal(pWarp - vec2(disp, disp * 0.6), t);
+  vec2 nets = fluidCausticNets(pWarp, t);
+  float crossNet = nets.x * nets.y * 0.55;
+  float cR = clamp(nets.x * 0.68 + nets.y * 0.52 + crossNet, 0.0, 1.25);
+  float cG = clamp(nets.x * 0.62 + nets.y * 0.58 + crossNet, 0.0, 1.25);
+  float cB = clamp(nets.x * 0.56 + nets.y * 0.64 + crossNet, 0.0, 1.25);
 
   vec3 warm = vec3(1.0, 0.965, 0.898);
   vec3 cyan = vec3(0.68, 0.88, 0.85);
@@ -161,54 +323,16 @@ vec3 evalCausticsRGB(vec2 pBed, vec3 lightDir, float t) {
   return col;
 }
 
-vec3 evalBed(vec2 xz) {
-  float mMacro = mossMacro(xz);
-  float thresh = uTune.x;
-  float mask = smoothstep(thresh - 0.012, thresh + 0.032, mMacro);
-
-  vec2 relHome = mod(xz + PERIOD * 0.5, PERIOD) - PERIOD * 0.5;
-  float flow = fbm2(xz * 0.45) * 4.2 + length(relHome) * 2.1;
-  float ridge = 1.0 - abs(sin(flow * 16.5));
-  float sandH = ridge * 0.011;
-
-  float domeBig = mossPillowDomes(xz * 2.85);
-  float domeMid = mossPillowDomes(xz * 6.40 + 3.1);
-  float islandRise = smoothstep(thresh, thresh + 0.20, mMacro);
-  float pillow = domeBig * 0.68 + domeMid * 0.32;
-  float mossH = (0.025 + islandRise * 0.085 + pillow * 0.085) * mask;
-
-  float h = mix(sandH, mossH, mask);
-  return vec3(BED_Y + h, mask, pillow);
-}
-
-vec3 calcBedNormal(vec2 xz, float mask) {
-  float eps = mix(0.0085, 0.0075, mask);
-  float hL = evalBed(xz - vec2(eps, 0.0)).x;
-  float hR = evalBed(xz + vec2(eps, 0.0)).x;
-  float hD = evalBed(xz - vec2(0.0, eps)).x;
-  float hU = evalBed(xz + vec2(0.0, eps)).x;
-  vec3 n = normalize(vec3(hL - hR, 2.0 * eps, hD - hU));
-
-  if (mask > 0.05) {
-    float t1 = noise2(xz * 58.0) - 0.5;
-    float t2 = noise2(xz * 125.0) - 0.5;
-    float t3 = noise2(xz * 58.0 + 7.3) - 0.5;
-    vec3 pile = vec3(t1 * 0.55 + t2 * 0.38, 0.0, t3 * 0.55 + t2 * 0.38);
-    n = normalize(n + pile * (0.72 * mask * uTune.y));
-  }
-  return n;
-}
-
 vec3 traceBed3D(vec3 pGlass, vec3 refrRd) {
   float tStart = (-0.15 - pGlass.y) / refrRd.y;
   float tEnd   = (BED_Y - 0.02 - pGlass.y) / refrRd.y;
-  float dt = (tEnd - tStart) / 6.0;
+  float dt = (tEnd - tStart) * 0.5;
   float t = tStart;
   float prevDiff = 1.0;
 
-  for (int i = 0; i < 7; i++) {
+  for (int i = 0; i < 3; i++) {
     vec3 p = pGlass + refrRd * t;
-    float surfY = evalBed(p.xz).x;
+    float surfY = BED_Y + texture2D(uBedTex, p.xz * (1.0 / PERIOD) + 0.5).r * BED_H_SCALE;
     float diff = p.y - surfY;
     if (diff <= 0.0) {
       float frac = prevDiff / max(prevDiff - diff, 0.0001);
@@ -221,69 +345,53 @@ vec3 traceBed3D(vec3 pGlass, vec3 refrRd) {
   return pGlass + refrRd * tEnd;
 }
 
-vec3 shadeGarden3D(vec3 pBed, vec3 rd, vec3 lightDir, float tAnim) {
-  vec3 bed = evalBed(pBed.xz);
-  float mask = bed.y;
-  float pillow = bed.z;
-  float relH = clamp((bed.x - BED_Y) / 0.16, 0.0, 1.0);
-  vec3 N = calcBedNormal(pBed.xz, mask);
-  vec3 V = -rd;
+vec3 shadeGarden3D(vec3 pBed, vec3 rd, vec3 lightDir, float tAnim, vec3 wSurf) {
+  vec2 uv = pBed.xz * (1.0 / PERIOD) + 0.5;
+  vec4 bedData = texture2D(uBedTex, uv);
+  vec3 col = texture2D(uGardenTex, uv).rgb;
+  float bedY = BED_Y + bedData.r * BED_H_SCALE;
+  float mask = bedData.g;
 
-  // Fine granite silver-white karesansui sand
-  float sandDiff = max(dot(N, lightDir), 0.0);
-  float sandSpark = (noise2(pBed.xz * 95.0) - 0.5) * 0.09 + (noise2(pBed.xz * 190.0) - 0.5) * 0.06;
-  vec3 sandCol = mix(vec3(0.42, 0.415, 0.395), vec3(0.86, 0.845, 0.81), clamp(0.18 + sandDiff * 0.92, 0.0, 1.0)) + sandSpark;
-  float mNear = mossMacro(pBed.xz + lightDir.xz * 0.07);
-  float overhangShadow = smoothstep(uTune.x - 0.02, uTune.x + 0.05, mNear) * (1.0 - mask);
-  sandCol *= (1.0 - overhangShadow * 0.52);
-
-  // Clustered 3D velvet moss cushions with backlit sheen
-  float tuftA = noise2(pBed.xz * 48.0);
-  float tuftB = noise2(pBed.xz * 115.0);
-  float fiber = tuftA * 0.58 + tuftB * 0.42;
-
-  float creviceAO = smoothstep(0.14, 0.86, pillow) * smoothstep(0.06, 0.62, relH);
-  float mossDiff = max(dot(N, lightDir), 0.0);
-  float wrapDiff = clamp((dot(N, lightDir) + 0.32) / 1.32, 0.0, 1.0);
-  float ndv = max(dot(N, V), 0.0);
-  float velvetSheen = pow(max(1.0 - ndv, 0.0001), 2.0) * (0.28 + 0.72 * wrapDiff) * creviceAO * uTune.y;
-
-  vec3 mossAbyss = vec3(0.010, 0.026, 0.014);
-  vec3 mossDeep  = vec3(0.068, 0.148, 0.075);
-  vec3 mossLush  = vec3(0.190, 0.355, 0.112);
-  vec3 mossCrown = vec3(0.455, 0.625, 0.210);
-
-  vec3 mossCol = mix(mossAbyss, mossDeep, clamp(creviceAO * 1.18, 0.0, 1.0));
-  mossCol = mix(mossCol, mossLush, clamp(wrapDiff * creviceAO * (0.48 + 0.62 * fiber), 0.0, 1.0));
-  float fuzzyTips = smoothstep(0.38, 0.86, fiber) * (0.35 + 0.65 * mossDiff) * creviceAO;
-  mossCol = mix(mossCol, mossCrown, clamp(fuzzyTips * 0.78 * uTune.y + velvetSheen * 0.68, 0.0, 0.94));
-
-  vec3 col = mix(sandCol, mossCol, mask);
+  if (mask > 0.01) {
+    vec4 nData = texture2D(uNormalTex, uv);
+    vec3 N = normalize(nData.rgb * 2.0 - 1.0);
+    float ndv = max(dot(N, -rd), 0.0);
+    float invNdv = max(1.0 - ndv, 0.0);
+    float velvetSheen = invNdv * invNdv * (nData.a * 2.0);
+    vec3 mossCrown = vec3(0.455, 0.625, 0.210);
+    col = mix(col, mossCrown, clamp(velvetSheen * 0.68, 0.0, 0.94) * mask);
+  }
 
   // Connected luminous optical caustics
-  vec3 caust = evalCausticsRGB(pBed.xz, lightDir, tAnim);
+  vec3 caust = evalCausticsRGB(pBed.xz, lightDir, tAnim, wSurf);
   float cMask = mix(0.42, 0.24, mask) * uTune.z;
   col = col * (1.0 - 0.16 * uTune.z * (1.0 - mask)) + caust * cMask;
+  vec3 bed = vec3(bedY, mask, bedData.b);
 
   // Stone cast shadows & translucent white-stone lens caustics (faded strictly before half-period wrap)
   vec3 warmCaust = vec3(1.0, 0.965, 0.898);
+  vec2 lightProjScale = lightDir.xz * (0.68 / max(lightDir.y, 0.3));
   for (int i = 0; i < 6; i++) {
     vec3 sc = uStones[i].xyz;
+    float lift = uStoneState[i].x;
+    float dropH = sc.y - bed.x;
+    vec2 dp = pBed.xz - (sc.xz - lightProjScale * dropH);
+    float shRad = STONE_R * (1.28 + lift * 1.15);
+    float d2 = dot(dp, dp);
+    if (d2 >= shRad * shRad) continue;
     float stoneVis = 1.0 - smoothstep(1.75, 3.00, length(sc.xz - uFocus));
     if (stoneVis <= 0.001) continue;
-    float lift = uStoneState[i].x;
-    float isW = uStones[i].w;
-    float dropH = sc.y - bed.x;
-    vec2 proj = sc.xz - lightDir.xz * (dropH / max(lightDir.y, 0.3)) * 0.68;
-    float d = length(pBed.xz - proj);
-    float shRad = STONE_R * (1.28 + lift * 1.15);
+    float d = sqrt(d2);
     float sh = smoothstep(shRad, shRad * 0.14, d) * stoneVis;
 
-    if (isW > 0.5) {
+    if (uStones[i].w > 0.5) {
       float core = smoothstep(STONE_R * 0.78, 0.0, d) * stoneVis;
-      float shimmer = 0.75 + 0.45 * fluidCausticVal(pBed.xz * 1.4 + sc.xz, tAnim * 1.2);
       col = mix(col, col * 0.58, sh * 0.55);
-      col += warmCaust * core * shimmer * clamp(0.62 - lift * 0.32, 0.18, 0.68) * uTune.z;
+      if (core > 0.002) {
+        vec2 sn = fluidCausticNets(pBed.xz * 1.4 + sc.xz, tAnim * 1.2);
+        float shimmer = 0.75 + 0.45 * clamp(sn.x * 0.62 + sn.y * 0.58 + sn.x * sn.y * 0.55, 0.0, 1.25);
+        col += warmCaust * core * shimmer * clamp(0.62 - lift * 0.32, 0.18, 0.68) * uTune.z;
+      }
     } else {
       col = mix(col, col * 0.28, sh * clamp(0.80 - lift * 0.48, 0.16, 0.80));
     }
@@ -294,9 +402,12 @@ vec3 shadeGarden3D(vec3 pBed, vec3 rd, vec3 lightDir, float tAnim) {
     if (op > 0.02) {
       vec3 sc = uIdle[i].xyz;
       float dropH = sc.y - bed.x;
-      vec2 proj = sc.xz - lightDir.xz * (dropH / max(lightDir.y, 0.3)) * 0.68;
-      float d = length(pBed.xz - proj);
-      float sh = smoothstep(STONE_R * 1.25, STONE_R * 0.18, d) * op;
+      vec2 dp = pBed.xz - (sc.xz - lightProjScale * dropH);
+      float shRad = STONE_R * 1.25;
+      float d2 = dot(dp, dp);
+      if (d2 >= shRad * shRad) continue;
+      float d = sqrt(d2);
+      float sh = smoothstep(shRad, STONE_R * 0.18, d) * op;
       if (uIdle[i].w > 0.0) {
         col = mix(col, col * 0.65, sh * 0.48);
         col += warmCaust * smoothstep(STONE_R * 0.72, 0.0, d) * op * 0.45 * uTune.z;
@@ -311,16 +422,19 @@ vec3 shadeGarden3D(vec3 pBed, vec3 rd, vec3 lightDir, float tAnim) {
 
 struct StoneHit { float t; vec3 n; float aa; };
 
-vec3 rotZ(vec3 v, float a) {
-  float c = cos(a), s = sin(a);
-  return vec3(c * v.x - s * v.y, s * v.x + c * v.y, v.z);
-}
-
 StoneHit hitEllipsoid(vec3 ro, vec3 rd, vec3 center, float tilt) {
   StoneHit sh; sh.t = -1.0; sh.n = vec3(0.0, 1.0, 0.0); sh.aa = 0.0;
-  vec3 lro = rotZ(ro - center, -tilt);
-  vec3 lrd = rotZ(rd, -tilt);
-  vec3 invS = vec3(1.0 / STONE_R, 1.0 / STONE_H, 1.0 / STONE_R);
+  vec3 lro = ro - center;
+  vec3 lrd = rd;
+  bool tilted = abs(tilt) > 0.001;
+  float ct = 1.0, st = 0.0;
+  if (tilted) {
+    ct = cos(tilt);
+    st = sin(tilt);
+    lro = vec3(ct * lro.x + st * lro.y, -st * lro.x + ct * lro.y, lro.z);
+    lrd = vec3(ct * lrd.x + st * lrd.y, -st * lrd.x + ct * lrd.y, lrd.z);
+  }
+  const vec3 invS = vec3(1.0 / STONE_R, 1.0 / STONE_H, 1.0 / STONE_R);
   vec3 oc = lro * invS, dr = lrd * invS;
   float a = dot(dr, dr), b = dot(oc, dr), c = dot(oc, oc) - 1.0;
   float disc = b * b - a * c;
@@ -328,8 +442,9 @@ StoneHit hitEllipsoid(vec3 ro, vec3 rd, vec3 center, float tilt) {
   float t = (-b - sqrt(disc)) / a;
   if (t <= 0.001) return sh;
   vec3 lp = lro + lrd * t;
+  vec3 ln = normalize(lp * invS * invS);
   sh.t = t;
-  sh.n = normalize(rotZ(normalize(lp * invS * invS), tilt));
+  sh.n = tilted ? normalize(vec3(ct * ln.x - st * ln.y, st * ln.x + ct * ln.y, ln.z)) : ln;
   sh.aa = smoothstep(0.0, 0.085, disc / max(a, 0.001));
   return sh;
 }
@@ -364,10 +479,13 @@ void main() {
       vec3 refrRd = normalize(rd + vec3(wSurf.x, -0.14, wSurf.y) * (0.24 * uTune.w));
       vec3 pBed = traceBed3D(pGlass, refrRd);
 
-      vec3 garden = shadeGarden3D(pBed, rd, lightDir, tAnim);
+      vec3 garden = shadeGarden3D(pBed, rd, lightDir, tAnim, wSurf);
 
-      float fres = pow(max(1.0 - max(dot(nWater, -rd), 0.0), 0.0001), 3.8);
-      float wSpec = pow(max(dot(nWater, normalize(lightDir - rd)), 0.0001), 110.0);
+      float fresBase = max(1.0 - max(dot(nWater, -rd), 0.0), 0.0);
+      float fres2 = fresBase * fresBase;
+      float fres = fres2 * fres2;
+      float ndh = dot(nWater, normalize(lightDir - rd));
+      float wSpec = ndh > 0.85 ? pow(max(ndh, 0.0001), 110.0) : 0.0;
       vec3 glassCol = mix(garden * 0.94, cyanGlass * 0.30, 0.07 + fres * 0.28);
       glassCol += warmCaust * (wSpec * 0.38 + wSurf.z * 0.14) * uTune.w;
 
@@ -417,61 +535,63 @@ void main() {
   }
 
   // Translucent optical white glass vs smoked obsidian stones
-  float bestT = tGlass;
-  vec3 bestCol = col;
-  float bestAA = 0.0;
+  if (rd.y < 0.02) {
+    float bestT = tGlass;
+    vec3 bestCol = col;
+    float bestAA = 0.0;
 
-  for (int i = 0; i < 6; i++) {
-    StoneHit sh = hitEllipsoid(ro, rd, uStones[i].xyz, uStoneState[i].z);
-    if (sh.t > 0.0 && sh.t < bestT) {
-      bestT = sh.t;
-      vec3 p = ro + rd * sh.t;
-      vec3 n = sh.n;
-      float diff = max(dot(n, lightDir), 0.0);
-      float rim = pow(max(1.0 - max(dot(n, -rd), 0.0), 0.0001), 2.6);
-      float spec = pow(max(dot(n, normalize(lightDir - rd)), 0.0001), 96.0);
-      float hl = uStoneState[i].y, sel = uStoneState[i].w;
-      vec3 sCol;
-      if (uStones[i].w > 0.5) {
-        vec3 belly = vec3(0.46, 0.56, 0.55);
-        vec3 crown = vec3(0.84, 0.88, 0.86);
-        float sss = pow(max(dot(-lightDir, rd) * 0.5 + 0.5, 0.0001), 2.0) * 0.10;
-        sCol = mix(belly, crown, clamp(0.18 + diff * 0.82, 0.0, 1.0)) + warmCaust * sss;
-        sCol += cyanGlass * rim * 0.34 + vec3(1.0) * spec * 0.92;
-        sCol = mix(sCol, warmCaust, rim * hl * 0.38);
-      } else {
-        sCol = mix(vec3(0.022, 0.036, 0.034), vec3(0.14, 0.21, 0.195), diff * 0.48 + rim * 0.55);
-        sCol += cyanGlass * spec * 0.92;
-        sCol = mix(sCol, warmCaust, rim * hl * 0.62);
-      }
-      if (uAnySelected > 0.01) sCol = mix(bgCol, sCol, mix(1.0, mix(0.44, 1.04, sel), uAnySelected));
-      float visS = 1.0 - smoothstep(1.75, 3.05, length(p.xz - uFocus));
-      bestCol = mix(bgCol, sCol, visS);
-      bestAA = sh.aa;
-    }
-  }
-
-  for (int i = 0; i < 3; i++) {
-    float op = abs(uIdle[i].w);
-    if (op > 0.02) {
-      StoneHit sh = hitEllipsoid(ro, rd, uIdle[i].xyz, 0.0);
+    for (int i = 0; i < 6; i++) {
+      StoneHit sh = hitEllipsoid(ro, rd, uStones[i].xyz, uStoneState[i].z);
       if (sh.t > 0.0 && sh.t < bestT) {
         bestT = sh.t;
+        vec3 p = ro + rd * sh.t;
         vec3 n = sh.n;
         float diff = max(dot(n, lightDir), 0.0);
         float rim = pow(max(1.0 - max(dot(n, -rd), 0.0), 0.0001), 2.6);
-        float spec = pow(max(dot(n, normalize(lightDir - rd)), 0.0001), 88.0);
-        vec3 sCol = uIdle[i].w > 0.0
-          ? mix(vec3(0.46, 0.56, 0.55), vec3(0.84, 0.88, 0.86), 0.18 + diff * 0.82) + cyanGlass * rim * 0.30 + vec3(1.0) * spec * 0.85
-          : mix(vec3(0.024, 0.038, 0.036), vec3(0.15, 0.22, 0.20), diff * 0.48 + rim * 0.50) + cyanGlass * spec * 0.85;
-        float visS = 1.0 - smoothstep(1.75, 3.05, length((ro + rd * sh.t).xz - uFocus));
+        float spec = pow(max(dot(n, normalize(lightDir - rd)), 0.0001), 96.0);
+        float hl = uStoneState[i].y, sel = uStoneState[i].w;
+        vec3 sCol;
+        if (uStones[i].w > 0.5) {
+          vec3 belly = vec3(0.46, 0.56, 0.55);
+          vec3 crown = vec3(0.84, 0.88, 0.86);
+          float sss = pow(max(dot(-lightDir, rd) * 0.5 + 0.5, 0.0001), 2.0) * 0.10;
+          sCol = mix(belly, crown, clamp(0.18 + diff * 0.82, 0.0, 1.0)) + warmCaust * sss;
+          sCol += cyanGlass * rim * 0.34 + vec3(1.0) * spec * 0.92;
+          sCol = mix(sCol, warmCaust, rim * hl * 0.38);
+        } else {
+          sCol = mix(vec3(0.022, 0.036, 0.034), vec3(0.14, 0.21, 0.195), diff * 0.48 + rim * 0.55);
+          sCol += cyanGlass * spec * 0.92;
+          sCol = mix(sCol, warmCaust, rim * hl * 0.62);
+        }
+        if (uAnySelected > 0.01) sCol = mix(bgCol, sCol, mix(1.0, mix(0.44, 1.04, sel), uAnySelected));
+        float visS = 1.0 - smoothstep(1.75, 3.05, length(p.xz - uFocus));
         bestCol = mix(bgCol, sCol, visS);
-        bestAA = sh.aa * op;
+        bestAA = sh.aa;
       }
     }
-  }
 
-  col = mix(col, bestCol, bestAA);
+    for (int i = 0; i < 3; i++) {
+      float op = abs(uIdle[i].w);
+      if (op > 0.02) {
+        StoneHit sh = hitEllipsoid(ro, rd, uIdle[i].xyz, 0.0);
+        if (sh.t > 0.0 && sh.t < bestT) {
+          bestT = sh.t;
+          vec3 n = sh.n;
+          float diff = max(dot(n, lightDir), 0.0);
+          float rim = pow(max(1.0 - max(dot(n, -rd), 0.0), 0.0001), 2.6);
+          float spec = pow(max(dot(n, normalize(lightDir - rd)), 0.0001), 88.0);
+          vec3 sCol = uIdle[i].w > 0.0
+            ? mix(vec3(0.46, 0.56, 0.55), vec3(0.84, 0.88, 0.86), 0.18 + diff * 0.82) + cyanGlass * rim * 0.30 + vec3(1.0) * spec * 0.85
+            : mix(vec3(0.024, 0.038, 0.036), vec3(0.15, 0.22, 0.20), diff * 0.48 + rim * 0.50) + cyanGlass * spec * 0.85;
+          float visS = 1.0 - smoothstep(1.75, 3.05, length((ro + rd * sh.t).xz - uFocus));
+          bestCol = mix(bgCol, sCol, visS);
+          bestAA = sh.aa * op;
+        }
+      }
+    }
+
+    col = mix(col, bestCol, bestAA);
+  }
   gl_FragColor = vec4(col, 1.0);
 }
 `;
@@ -631,39 +751,138 @@ function initGoBoard() {
     return s;
   };
 
+  const linkProg = (fragSrc) => {
+    const fs = compile(gl.FRAGMENT_SHADER, fragSrc);
+    if (!fs) return null;
+    const p = gl.createProgram();
+    gl.attachShader(p, vs);
+    gl.attachShader(p, fs);
+    gl.linkProgram(p);
+    gl.deleteShader(fs);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      console.error(gl.getProgramInfoLog(p));
+      gl.deleteProgram(p);
+      return null;
+    }
+    return p;
+  };
+
   const vs = compile(gl.VERTEX_SHADER, VERT_SRC);
-  const fs = compile(gl.FRAGMENT_SHADER, FRAG_SRC);
-  if (!vs || !fs) {
+  if (!vs) {
     fallbackToPlain();
     return;
   }
 
-  const prog = gl.createProgram();
-  gl.attachShader(prog, vs);
-  gl.attachShader(prog, fs);
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    console.error(gl.getProgramInfoLog(prog));
+  const prog = linkProg(FRAG_SRC);
+  if (!prog) {
     fallbackToPlain();
     return;
   }
-  gl.useProgram(prog);
 
   const quadBuf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+  const createBakeTex = (size, useMipmap) => {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(
+      gl.TEXTURE_2D,
+      gl.TEXTURE_MIN_FILTER,
+      useMipmap ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR
+    );
+    return tex;
+  };
+
+  const bedTex = createBakeTex(BAKE_SIZE, false);
+  const normalTex = createBakeTex(BAKE_SIZE, false);
+  const gardenTex = createBakeTex(BAKE_SIZE, true);
+  const causticTex = createBakeTex(CAUSTIC_BAKE_SIZE, false);
+
+  const bakeBedProg = linkProg(BAKE_BED_FRAG);
+  const bakeNormProg = linkProg(BAKE_NORMAL_FRAG);
+  const bakeGardenProg = linkProg(BAKE_GARDEN_FRAG);
+  const bakeCausticProg = linkProg(BAKE_CAUSTIC_FRAG);
+  if (!bakeBedProg || !bakeNormProg || !bakeGardenProg || !bakeCausticProg) {
+    fallbackToPlain();
+    return;
+  }
+
+  const fbo = gl.createFramebuffer();
+  const runBakePass = (passProg, targetTex, size, bindInputs) => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, targetTex, 0);
+    gl.viewport(0, 0, size, size);
+    gl.useProgram(passProg);
+    const loc = gl.getAttribLocation(passProg, "aPos");
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const uTuneLoc = gl.getUniformLocation(passProg, "uTune");
+    if (uTuneLoc) gl.uniform4f(uTuneLoc, SCENE_TUNE[0], SCENE_TUNE[1], SCENE_TUNE[2], SCENE_TUNE[3]);
+    gl.uniform1f(gl.getUniformLocation(passProg, "uBakeSize"), size);
+    if (bindInputs) bindInputs(passProg);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  };
+
+  runBakePass(bakeBedProg, bedTex, BAKE_SIZE, null);
+  runBakePass(bakeNormProg, normalTex, BAKE_SIZE, (p) => {
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, bedTex);
+    gl.uniform1i(gl.getUniformLocation(p, "uBedTex"), 0);
+  });
+  runBakePass(bakeGardenProg, gardenTex, BAKE_SIZE, (p) => {
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, bedTex);
+    gl.uniform1i(gl.getUniformLocation(p, "uBedTex"), 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, normalTex);
+    gl.uniform1i(gl.getUniformLocation(p, "uNormalTex"), 1);
+  });
+  runBakePass(bakeCausticProg, causticTex, CAUSTIC_BAKE_SIZE, null);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.deleteFramebuffer(fbo);
+  gl.deleteProgram(bakeBedProg);
+  gl.deleteProgram(bakeNormProg);
+  gl.deleteProgram(bakeGardenProg);
+  gl.deleteProgram(bakeCausticProg);
+  gl.deleteShader(vs);
+
+  gl.bindTexture(gl.TEXTURE_2D, gardenTex);
+  gl.generateMipmap(gl.TEXTURE_2D);
+
+  gl.useProgram(prog);
   const aPos = gl.getAttribLocation(prog, "aPos");
   gl.enableVertexAttribArray(aPos);
   gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, bedTex);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, normalTex);
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_2D, gardenTex);
+  gl.activeTexture(gl.TEXTURE3);
+  gl.bindTexture(gl.TEXTURE_2D, causticTex);
 
   const U = {};
   [
     "uRes", "uCamPos", "uCamRight", "uCamUp", "uCamFwd", "uFovTan",
     "uTime", "uReduced", "uFocus", "uCursor", "uAnySelected", "uTune",
+    "uBedTex", "uNormalTex", "uGardenTex", "uCausticTex",
     "uStones[0]", "uStoneState[0]", "uIdle[0]", "uRipples[0]",
   ].forEach((k) => {
     U[k.replace("[0]", "")] = gl.getUniformLocation(prog, k);
   });
+  gl.uniform1i(U.uBedTex, 0);
+  gl.uniform1i(U.uNormalTex, 1);
+  gl.uniform1i(U.uGardenTex, 2);
+  gl.uniform1i(U.uCausticTex, 3);
+  gl.uniform4f(U.uTune, SCENE_TUNE[0], SCENE_TUNE[1], SCENE_TUNE[2], SCENE_TUNE[3]);
 
   const hudCtx = hud.getContext("2d");
   const panel = document.getElementById("panel");
@@ -733,6 +952,7 @@ function initGoBoard() {
     width: 1,
     height: 1,
     dpr: 1,
+    renderScale: 1.0,
     camPos: [0, 0, 0],
     camRight: [1, 0, 0],
     camUp: [0, 1, 0],
@@ -1066,18 +1286,35 @@ function initGoBoard() {
     }
   }
 
+  let hudDirtyKey = "";
+  let cachedHudFontSize = 0;
+  const sealWidths = new Array(stones.length).fill(0);
+
+  function applyCanvasScale() {
+    const baseGlDpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    const glScale = baseGlDpr * state.renderScale;
+    const nextW = Math.max(320, Math.floor(state.width * glScale));
+    const nextH = Math.max(200, Math.floor(state.height * glScale));
+    if (canvas.width !== nextW || canvas.height !== nextH) {
+      canvas.width = nextW;
+      canvas.height = nextH;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+  }
+
   function resize() {
     state.width = window.innerWidth;
     state.height = window.innerHeight;
     state.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    state.renderScale = 1.0;
 
-    canvas.width = Math.max(320, Math.floor(state.width * state.dpr));
-    canvas.height = Math.max(240, Math.floor(state.height * state.dpr));
-    gl.viewport(0, 0, canvas.width, canvas.height);
+    applyCanvasScale();
 
     hud.width = Math.floor(state.width * state.dpr);
     hud.height = Math.floor(state.height * state.dpr);
     hudCtx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+    cachedHudFontSize = 0;
+    hudDirtyKey = "";
 
     state.dist = state.width < 640 ? 6.35 : 5.2;
     computeCamera();
@@ -1253,12 +1490,28 @@ function initGoBoard() {
   const rippleBuf = new Float32Array(4 * 4);
 
   function drawHud() {
+    let liftSig = 0;
+    for (let i = 0; i < stones.length; i++) {
+      liftSig += Math.round(stones[i].lift * 200) * (i + 1);
+    }
+    const key = state.readingSlug
+      ? `R:${state.readingSlug}`
+      : `${state.width}x${state.height}|${Math.round(state.panX * 400)},${Math.round(state.panZ * 400)}|${Math.round(state.parallaxX * 200)},${Math.round(state.parallaxY * 200)}|${state.selected},${state.hovered}|${liftSig}`;
+    if (key === hudDirtyKey) return;
+    hudDirtyKey = key;
+
     hudCtx.clearRect(0, 0, state.width, state.height);
     if (state.readingSlug) return;
 
     const fontSize = state.width < 640 ? 11 : 12.5;
     hudCtx.font = `500 ${fontSize}px "Noto Serif SC", "Songti SC", Georgia, serif`;
     hudCtx.textBaseline = "bottom";
+    if (cachedHudFontSize !== fontSize) {
+      cachedHudFontSize = fontSize;
+      for (let i = 0; i < stones.length; i++) {
+        sealWidths[i] = hudCtx.measureText(stones[i].seal).width;
+      }
+    }
 
     const [fx, fz] = getVisualFocus();
 
@@ -1286,7 +1539,7 @@ function initGoBoard() {
       const ay = Math.round(anchor.y) - 4;
       const elbowX = ax + 18;
       const elbowY = ay - 22;
-      const tw = hudCtx.measureText(s.seal).width;
+      const tw = sealWidths[i];
       const endX = elbowX + tw + 14;
 
       hudCtx.save();
@@ -1318,6 +1571,9 @@ function initGoBoard() {
   }
 
   let lastTs = 0;
+  let lastRenderTs = 0;
+  let frameMsEma = 16.7;
+  let lastScaleAdjustTs = 0;
 
   function frame(ts) {
     state.rafId = 0;
@@ -1325,9 +1581,34 @@ function initGoBoard() {
       return;
     }
 
-    const dt = Math.min((ts - lastTs) / 1000 || 0.016, 0.05);
+    const rawDeltaMs = lastTs ? ts - lastTs : 16.7;
+    const dt = Math.min(rawDeltaMs / 1000 || 0.016, 0.05);
     lastTs = ts;
     state.nowSec = ts * 0.001;
+
+    // Throttle background WebGL while inline article reader covers the viewport
+    if (state.readingSlug && ts - lastRenderTs < 66) {
+      drawHud();
+      state.rafId = requestAnimationFrame(frame);
+      return;
+    }
+    lastRenderTs = ts;
+
+    // Adaptive resolution scaling: keep interaction responsive on low-end / software GPUs
+    if (!state.readingSlug && rawDeltaMs > 4 && rawDeltaMs < 2000) {
+      frameMsEma = frameMsEma * 0.82 + rawDeltaMs * 0.18;
+      if (ts - lastScaleAdjustTs > 500) {
+        if (frameMsEma > 34 && state.renderScale > 0.6) {
+          state.renderScale = Math.max(0.6, +(state.renderScale * 0.84).toFixed(2));
+          applyCanvasScale();
+          lastScaleAdjustTs = ts;
+        } else if (frameMsEma < 14 && state.renderScale < 1.0) {
+          state.renderScale = Math.min(1.0, +(state.renderScale * 1.12).toFixed(2));
+          applyCanvasScale();
+          lastScaleAdjustTs = ts;
+        }
+      }
+    }
 
     if (state.keysDown.size) {
       const rightXZ = norm3([state.camRight[0], 0, state.camRight[2]]);
@@ -1431,7 +1712,6 @@ function initGoBoard() {
     gl.uniform2f(U.uFocus, fx, fz);
     gl.uniform3fv(U.uCursor, state.cursorWorld);
     gl.uniform1f(U.uAnySelected, state.anySelected);
-    gl.uniform4f(U.uTune, SCENE_TUNE[0], SCENE_TUNE[1], SCENE_TUNE[2], SCENE_TUNE[3]);
     gl.uniform4fv(U.uStones, stoneBuf);
     gl.uniform4fv(U.uStoneState, stateBuf);
     gl.uniform4fv(U.uIdle, idleBuf);

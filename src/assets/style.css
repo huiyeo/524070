@@ -194,8 +194,8 @@ html:not(.board-live) .top-bar {
   border: 1px solid var(--fg-faint);
   border-radius: 3px;
   background: rgba(13, 18, 16, 0.56);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
   cursor: pointer;
 }
@@ -229,8 +229,8 @@ html:not(.board-live) .top-bar {
   padding: 6px 14px;
   border: 1px solid rgba(168, 216, 208, 0.22);
   background: rgba(13, 18, 16, 0.62);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   border-radius: 3px;
   white-space: nowrap;
   transition: opacity 0.45s ease;
@@ -294,8 +294,8 @@ html:not(.board-live) .top-bar {
   display: flex;
   flex-direction: column;
   background: var(--panel-bg);
-  backdrop-filter: blur(18px) saturate(1.15);
-  -webkit-backdrop-filter: blur(18px) saturate(1.15);
+  backdrop-filter: blur(10px) saturate(1.12);
+  -webkit-backdrop-filter: blur(10px) saturate(1.12);
   border: 1px solid var(--fg-faint);
   border-top: 1px solid rgba(255, 255, 255, 0.30);
   border-radius: 6px;
