@@ -1,0 +1,17 @@
+{
+  "name": "site-524070",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist"
+  },
+  "routes": [
+    {
+      "pattern": "524070.xyz",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.524070.xyz",
+      "custom_domain": true
+    }
+  ]
+}
