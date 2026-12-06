@@ -1,0 +1,45 @@
+---
+export interface Props {
+  year: string;
+  role: string;
+  stack: string;
+  status: string;
+  linkUrl?: string;
+  linkLabel?: string;
+}
+
+const { year, role, stack, status, linkUrl, linkLabel } = Astro.props;
+const isExternal = Boolean(linkUrl && /^https?:\/\//.test(linkUrl));
+---
+<dl class="project-specs font-mono">
+  <div class="spec-item">
+    <dt class="spec-label">时间</dt>
+    <dd class="spec-val">{year}</dd>
+  </div>
+  <div class="spec-item">
+    <dt class="spec-label">定位</dt>
+    <dd class="spec-val">{role}</dd>
+  </div>
+  <div class="spec-item">
+    <dt class="spec-label">技术栈</dt>
+    <dd class="spec-val">{stack}</dd>
+  </div>
+  <div class="spec-item">
+    <dt class="spec-label">状态</dt>
+    <dd class="spec-val">
+      <span>{status}</span>
+      {
+        linkUrl && (
+          <a
+            href={linkUrl}
+            class="spec-link"
+            target={isExternal ? '_blank' : undefined}
+            rel={isExternal ? 'noopener noreferrer' : undefined}
+          >
+            {linkLabel ?? linkUrl}
+          </a>
+        )
+      }
+    </dd>
+  </div>
+</dl>

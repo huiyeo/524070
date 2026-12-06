@@ -187,8 +187,10 @@ class TestAstroHomeBuildSeam(unittest.TestCase):
         for topic in ("Vibe Coding", "架构思维", "极简自托管"):
             self.assertIn(topic, home_html)
 
-        # Extension slot marker for Ticket #4 and mounted GrowingCulm from Ticket #3
-        self.assertIn("<!-- SECTION: SLATS -->", home_html)
+        # Both BambooSlats (Ticket #4) and GrowingCulm (Ticket #3) mounted cleanly
+        self.assertNotIn("<!-- SECTION: SLATS -->", home_html)
+        self.assertNotIn("<!-- SECTION: CULM -->", home_html)
+        self.assertIn('id="works"', home_html)
         self.assertIn('id="notes"', home_html)
 
         # Footer: bamboo emblem, time note, real GitHub and RSS links, no Email placeholder
