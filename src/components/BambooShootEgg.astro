@@ -1,0 +1,146 @@
+---
+import '../styles/egg.css';
+---
+<a
+  href="/go/"
+  id="go-board-egg"
+  class="go-egg"
+  data-egg-state="idle"
+  aria-label="竹笋间藏着一局棋，前往玻璃苔庭"
+>
+  <span class="egg-whisper font-mono">竹下有一局 ↗</span>
+  <svg class="egg-vignette" viewBox="-18 0 168 78" fill="none" aria-hidden="true">
+    <ellipse cx="66" cy="72" rx="58" ry="4.5" fill="#C4D3BD" opacity="0.55" />
+
+    <!-- 后左嫩笋 -->
+    <g class="egg-shoot-l2">
+      <path d="M22 72 C24 52, 29 36, 35 23 C40 36, 44 52, 46 72 Z" fill="#8FB084" />
+      <path d="M25 60 Q35 53 44 60" stroke="#537A52" stroke-width="1.2" fill="none" />
+      <path d="M29 46 Q35 41 41 46" stroke="#537A52" stroke-width="1.1" fill="none" />
+      <path d="M35 23 C32 18, 28 16, 25 17 C29 20, 32 22, 35 23 Z" fill="#6F9669" />
+    </g>
+
+    <!-- 后右嫩笋 -->
+    <g class="egg-shoot-r2">
+      <path d="M86 72 C88 50, 92 34, 97 20 C102 34, 106 50, 109 72 Z" fill="#8FB084" />
+      <path d="M88 58 Q97 51 106 58" stroke="#537A52" stroke-width="1.2" fill="none" />
+      <path d="M91 44 Q97 38 103 44" stroke="#537A52" stroke-width="1.1" fill="none" />
+      <path d="M97 20 C100 15, 104 13, 108 15 C103 18, 100 19, 97 20 Z" fill="#6F9669" />
+    </g>
+
+    <!-- 藏于竹笋后的微型围棋棋盘 -->
+    <g class="egg-board">
+      <rect x="40" y="34" width="52" height="36" rx="4" fill="#9BB38E" />
+      <rect x="40" y="30" width="52" height="36" rx="4" fill="#E6E1C5" stroke="#4D6E4E" stroke-width="1.3" />
+      <g stroke="#6B7E62" stroke-width="0.9">
+        <line x1="47" y1="36" x2="85" y2="36" />
+        <line x1="47" y1="42" x2="85" y2="42" />
+        <line x1="47" y1="48" x2="85" y2="48" />
+        <line x1="47" y1="54" x2="85" y2="54" />
+        <line x1="47" y1="60" x2="85" y2="60" />
+        <line x1="47" y1="36" x2="47" y2="60" />
+        <line x1="56.5" y1="36" x2="56.5" y2="60" />
+        <line x1="66" y1="36" x2="66" y2="60" />
+        <line x1="75.5" y1="36" x2="75.5" y2="60" />
+        <line x1="85" y1="36" x2="85" y2="60" />
+      </g>
+      <circle cx="66" cy="48" r="1.2" fill="#445E48" />
+      <circle cx="56.5" cy="42" r="3.2" fill="#1B2D1F" />
+      <circle cx="75.5" cy="42" r="3.2" fill="#F7F9F4" stroke="#445E48" stroke-width="0.9" />
+      <circle cx="56.5" cy="54" r="3.2" fill="#F7F9F4" stroke="#445E48" stroke-width="0.9" />
+      <circle cx="75.5" cy="54" r="3.2" fill="#1B2D1F" />
+      <circle class="egg-drop-stone" cx="66" cy="48" r="3.5" fill="#1B2D1F" />
+    </g>
+
+    <!-- 前左青笋丛（默认聚拢遮蔽左侧与中部） -->
+    <g class="egg-shoot-l">
+      <path d="M12 72 C14 58, 16 47, 21 38 C27 47, 31 58, 34 72 Z" fill="#658E63" />
+      <path d="M15 62 Q22 57 31 62" stroke="#395B3B" stroke-width="1.1" fill="none" />
+      <path d="M28 72 C31 51, 39 34, 52 20 C60 35, 65 52, 68 72 Z" fill="#527D52" />
+      <path d="M33 61 Q50 53 65 61" stroke="#2D4A30" stroke-width="1.2" fill="none" />
+      <path d="M39 48 Q51 41 62 48" stroke="#2D4A30" stroke-width="1.1" fill="none" />
+      <path d="M45 36 Q52 32 58 36" stroke="#2D4A30" stroke-width="1" fill="none" />
+      <path d="M52 20 C48 15, 43 13, 39 15 C44 18, 48 20, 52 20 Z" fill="#3D6B44" />
+      <path d="M52 20 C56 15, 61 13, 64 16 C60 18, 56 20, 52 20 Z" fill="#7CA378" />
+    </g>
+
+    <!-- 前右青笋丛（默认聚拢遮蔽右侧，仅缝隙间微露棋盘一角） -->
+    <g class="egg-shoot-r">
+      <path d="M102 72 C104 62, 106 54, 110 48 C114 54, 116 62, 118 72 Z" fill="#7CA378" />
+      <path d="M67 72 C70 53, 76 37, 87 25 C96 37, 102 53, 104 72 Z" fill="#527D52" />
+      <path d="M70 61 Q86 54 101 61" stroke="#2D4A30" stroke-width="1.2" fill="none" />
+      <path d="M74 49 Q86 43 97 49" stroke="#2D4A30" stroke-width="1.1" fill="none" />
+      <path d="M80 38 Q86 34 92 38" stroke="#2D4A30" stroke-width="1" fill="none" />
+      <path d="M87 25 C83 20, 78 18, 75 21 C79 23, 83 25, 87 25 Z" fill="#7CA378" />
+      <path d="M87 25 C91 20, 96 18, 100 20 C95 23, 91 25, 87 25 Z" fill="#3D6B44" />
+    </g>
+  </svg>
+</a>
+
+<script>
+  const egg = document.getElementById('go-board-egg') as HTMLAnchorElement | null;
+  if (egg) {
+    let lastPointerType = '';
+
+    const setEggState = (next: 'idle' | 'revealed') => {
+      egg.dataset.eggState = next;
+    };
+
+    egg.addEventListener('pointerdown', (e) => {
+      lastPointerType = e.pointerType || '';
+    });
+
+    egg.addEventListener(
+      'touchstart',
+      () => {
+        lastPointerType = 'touch';
+      },
+      { passive: true }
+    );
+
+    egg.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse' || e.pointerType === 'pen') {
+        lastPointerType = e.pointerType;
+        setEggState('revealed');
+      }
+    });
+
+    egg.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'mouse' || e.pointerType === 'pen') {
+        setEggState('idle');
+      }
+    });
+
+    egg.addEventListener('focus', () => {
+      if (lastPointerType !== 'touch') {
+        setEggState('revealed');
+      }
+    });
+
+    egg.addEventListener('blur', () => {
+      setEggState('idle');
+    });
+
+    egg.addEventListener('click', (e) => {
+      const isTouchLike =
+        lastPointerType === 'touch' ||
+        (window.matchMedia('(hover: none)').matches && lastPointerType !== 'mouse');
+      if (isTouchLike && egg.dataset.eggState !== 'revealed') {
+        e.preventDefault();
+        setEggState('revealed');
+      }
+    });
+
+    document.addEventListener('pointerdown', (e) => {
+      if (egg.dataset.eggState === 'revealed' && !egg.contains(e.target as Node)) {
+        setEggState('idle');
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        lastPointerType = 'keyboard';
+      }
+    });
+  }
+</script>

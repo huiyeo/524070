@@ -115,11 +115,11 @@ class TestAstroProjectsBuildSeam(unittest.TestCase):
     def test_homepage_bamboo_slats_three_items_accessibility_and_zero_broken_links(self) -> None:
         home_html = (self.dist_dir / "index.html").read_text(encoding="utf-8")
 
-        # Minimal non-tutorial heading + works section + empty corner egg wrapper
+        # Minimal non-tutorial heading + works section + corner bamboo-shoot egg mounted cleanly
         self.assertIn('id="works"', home_html)
         self.assertIn("02 · 竹简", home_html)
         self.assertRegex(home_html, r"<h2[^>]*>作品</h2>")
-        self.assertIn('<div class="works-egg-bar"></div>', home_html)
+        self.assertRegex(home_html, r'<div class="works-egg-bar">.*?id="go-board-egg".*?</div>', re.S)
         self.assertIn('href="#works"', home_html)
 
         # Exactly 3 bamboo slats, first open by default, clean trigger button without nested <a>
@@ -149,8 +149,9 @@ class TestAstroProjectsBuildSeam(unittest.TestCase):
             for btn_body in re.findall(r"<button\b[^>]*>(.*?)</button>", block, re.S):
                 self.assertNotIn("<a ", btn_body, f"Nested <a> inside <button> in slat {idx}")
 
-        # Zero /go/ spoiler card and zero banned prototype strings on home
-        self.assertNotIn("/go/", home_html)
+        # Zero /go/ spoiler card inside bamboo slats and zero banned prototype strings on home
+        for idx, block in enumerate(slat_blocks):
+            self.assertNotIn("/go/", block, f"Unexpected /go/ spoiler link inside bamboo slat {idx}")
         for banned in (
             "四枚竹简",
             "悬停或点击即可展卷细看",
