@@ -1,0 +1,538 @@
+/* ============================================================
+   HEADER
+   ============================================================ */
+.site-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+}
+
+.nav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24px 0;
+  border-bottom: 1px solid rgba(61, 107, 68, 0.18);
+}
+
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 500;
+  font-size: 0.94rem;
+  letter-spacing: 0.04em;
+  color: var(--ink-primary);
+}
+
+.bamboo-mark {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 6px;
+}
+
+.bamboo-mark i {
+  display: block;
+  height: 7px;
+  background: var(--accent);
+  border-radius: 1.5px;
+}
+
+.bamboo-mark i:last-child {
+  height: 5px;
+  opacity: 0.65;
+}
+
+.role-flip {
+  position: relative;
+  height: 1.4em;
+  line-height: 1.4em;
+  overflow: hidden;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+  padding-left: 16px;
+  border-left: 1px solid var(--border-ui);
+  min-width: 116px;
+}
+
+.role-track {
+  display: flex;
+  flex-direction: column;
+  animation: roleFlip 9s var(--ease-out-expo) infinite;
+}
+
+@keyframes roleFlip {
+  0%, 26%   { transform: translateY(0%); }
+  33%, 59%  { transform: translateY(-25%); }
+  66%, 92%  { transform: translateY(-50%); }
+  100%      { transform: translateY(-75%); }
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  font-size: 0.9rem;
+  color: var(--ink-primary);
+}
+
+.nav-links a:hover {
+  color: var(--accent);
+}
+
+@media (max-width: 680px) {
+  .role-flip {
+    display: none;
+  }
+
+  .nav-links {
+    gap: 14px;
+    font-size: 0.84rem;
+  }
+}
+
+/* ============================================================
+   HERO: 三层摇曳矢量竹林 + 中央 huiyeo 大名
+   ============================================================ */
+.bamboo-hero {
+  position: relative;
+  min-height: min(94vh, 800px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: linear-gradient(180deg, #DDE8D7 0%, #E7EFE2 58%, #EAF0E6 100%);
+  padding: 112px 24px 72px;
+}
+
+.grove-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.grove-layer {
+  position: absolute;
+  inset: -2% -3% -4% -3%;
+  width: 106%;
+  height: 106%;
+  will-change: transform;
+  transition: transform 0.65s var(--ease-out-expo);
+}
+
+.grove-layer svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+@keyframes stalkSway {
+  0%, 100% { transform: rotate(var(--sway-from, -1.6deg)); }
+  50%      { transform: rotate(var(--sway-to, 2.2deg)); }
+}
+
+@keyframes leafRustle {
+  0%, 100% { transform: rotate(-3deg); }
+  50%      { transform: rotate(4deg); }
+}
+
+.b-stalk {
+  animation: stalkSway var(--dur, 9s) var(--ease-breeze) var(--delay, 0s) infinite;
+}
+
+.b-leaf-cluster {
+  transform-box: fill-box;
+  animation: leafRustle var(--ldur, 6.2s) var(--ease-breeze) var(--ldelay, 0s) infinite;
+}
+
+.drifting-leaf {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.drifting-leaf.l1 {
+  top: 14%;
+  left: -40px;
+  animation: leafDrift1 16s linear 0.8s infinite;
+}
+
+.drifting-leaf.l2 {
+  top: 34%;
+  left: -40px;
+  animation: leafDrift2 21s linear 6.2s infinite;
+}
+
+.drifting-leaf.l3 {
+  top: 22%;
+  left: -40px;
+  animation: leafDrift1 19s linear 11.5s infinite;
+}
+
+@keyframes leafDrift1 {
+  0%   { transform: translate(0, 0) rotate(12deg); opacity: 0; }
+  12%  { opacity: 0.45; }
+  50%  { transform: translate(52vw, 95px) rotate(48deg); opacity: 0.36; }
+  88%  { opacity: 0.24; }
+  100% { transform: translate(106vw, 180px) rotate(92deg); opacity: 0; }
+}
+
+@keyframes leafDrift2 {
+  0%   { transform: translate(0, 0) rotate(-8deg); opacity: 0; }
+  15%  { opacity: 0.34; }
+  55%  { transform: translate(56vw, 130px) rotate(36deg); opacity: 0.28; }
+  90%  { opacity: 0.18; }
+  100% { transform: translate(108vw, 230px) rotate(74deg); opacity: 0; }
+}
+
+.grove-mist {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 42% 44% at 50% 48%, rgba(234, 240, 230, 0.90) 0%, rgba(234, 240, 230, 0.58) 54%, rgba(234, 240, 230, 0) 100%),
+    linear-gradient(to top, #EAF0E6 0%, rgba(234, 240, 230, 0) 24%);
+}
+
+.hero-center {
+  position: relative;
+  z-index: 10;
+  text-align: center;
+  max-width: 680px;
+  padding: 16px 20px;
+}
+
+.hero-eyebrow {
+  font-size: 0.78rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 500;
+  margin-bottom: 18px;
+}
+
+.hero-name {
+  font-size: clamp(3.6rem, 10.5vw, 7.2rem);
+  font-weight: 500;
+  line-height: 1.06;
+  letter-spacing: 0.015em;
+  color: var(--ink-primary);
+  margin-bottom: 12px;
+  text-shadow: 0 2px 24px rgba(234, 240, 230, 0.85);
+}
+
+.hero-svg-line {
+  width: min(260px, 56vw);
+  height: 18px;
+  margin: 0 auto 24px;
+  display: block;
+  overflow: visible;
+}
+
+.hero-svg-line path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-dasharray: 280;
+  stroke-dashoffset: 280;
+  animation: drawStroke 1.4s var(--ease-out-expo) 0.55s forwards;
+}
+
+@keyframes drawStroke {
+  to { stroke-dashoffset: 0; }
+}
+
+.hero-tagline {
+  font-size: clamp(0.98rem, 1.8vw, 1.12rem);
+  line-height: 1.85;
+  color: var(--ink-muted);
+  max-width: 40ch;
+  margin: 0 auto;
+}
+
+.hero-scroll-cue {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  color: var(--ink-muted);
+  opacity: 0.85;
+}
+
+.scroll-stem {
+  width: 1px;
+  height: 24px;
+  background: var(--accent);
+  transform-origin: top center;
+  animation: stemPulse 2.4s var(--ease-out-expo) infinite;
+}
+
+@keyframes stemPulse {
+  0%   { transform: scaleY(0.2); opacity: 0.3; }
+  50%  { transform: scaleY(1); opacity: 1; }
+  100% { transform: scaleY(0.2); opacity: 0.3; }
+}
+
+/* ============================================================
+   BELOW-THE-FOLD: 斑驳竹影 + 主体布局
+   ============================================================ */
+.grove-body {
+  position: relative;
+  padding-top: 72px;
+  overflow: hidden;
+}
+
+.dappled-shadow {
+  position: absolute;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.11;
+  will-change: transform;
+}
+
+.dappled-shadow.ds-left {
+  top: 120px;
+  left: -60px;
+  width: 340px;
+  height: 460px;
+}
+
+.dappled-shadow.ds-right {
+  top: 780px;
+  right: -70px;
+  width: 360px;
+  height: 480px;
+}
+
+@media (max-width: 900px) {
+  .dappled-shadow {
+    opacity: 0.06;
+  }
+}
+
+.section-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.78rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 500;
+  margin-bottom: 14px;
+}
+
+.section-kicker::before {
+  content: "";
+  width: 16px;
+  height: 1.5px;
+  background: var(--accent);
+}
+
+.section-heading {
+  font-size: clamp(1.55rem, 3vw, 2.05rem);
+  font-weight: 500;
+  line-height: 1.38;
+  color: var(--ink-primary);
+  margin-bottom: 32px;
+}
+
+/* ============================================================
+   SECTION 1: 步阶 (Stepping Stones — Now & Focus)
+   ============================================================ */
+.path-section {
+  margin-bottom: 112px;
+}
+
+.stepping-stones {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 820px) {
+  .stepping-stones {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+}
+
+.stone-card {
+  position: relative;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-soft);
+  border-radius: 18px 6px 18px 6px;
+  padding: 28px 26px;
+  opacity: 0;
+  transform: translateY(24px);
+  transition: transform 0.75s var(--ease-out-expo), opacity 0.7s ease, border-color 0.3s ease, background-color 0.3s ease;
+}
+
+.stone-card.in-view {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (min-width: 821px) {
+  .stone-card:nth-child(2) {
+    margin-top: 34px;
+    background: var(--bg-tinted);
+  }
+
+  .stone-card:nth-child(3) {
+    margin-top: 14px;
+  }
+}
+
+.stone-card.in-view:hover {
+  transform: translateY(2px);
+  border-color: var(--accent);
+}
+
+.stone-num {
+  font-size: 0.74rem;
+  color: var(--accent);
+  letter-spacing: 0.1em;
+  margin-bottom: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.stone-title {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin-bottom: 10px;
+  color: var(--ink-primary);
+}
+
+.stone-body {
+  font-size: 0.92rem;
+  line-height: 1.85;
+  color: var(--ink-muted);
+}
+
+/* ============================================================
+   FOOTER: 林间落款
+   ============================================================ */
+.grove-footer {
+  border-top: 1px solid var(--border-soft);
+  padding: 48px 0 64px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.footer-seal-group {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.bamboo-emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.footer-note {
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+  line-height: 1.7;
+}
+
+.footer-copyright {
+  color: var(--ink-primary);
+  font-weight: 500;
+}
+
+.footer-links {
+  display: flex;
+  gap: 24px;
+  font-size: 0.86rem;
+  color: var(--ink-primary);
+}
+
+.footer-links a:hover {
+  color: var(--accent);
+}
+
+/* ============================================================
+   ACCESSIBILITY: prefers-reduced-motion
+   Selectivity >= every animated / stateful selector above
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  .role-track {
+    animation: none;
+    transform: none;
+  }
+
+  .grove-layer {
+    transition: none;
+    transform: none;
+  }
+
+  .b-stalk,
+  .b-leaf-cluster {
+    animation: none;
+  }
+
+  .drifting-leaf,
+  .drifting-leaf.l1,
+  .drifting-leaf.l2,
+  .drifting-leaf.l3 {
+    animation: none;
+    display: none;
+  }
+
+  .hero-svg-line path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  .scroll-stem {
+    animation: none;
+    transform: none;
+    opacity: 0.85;
+  }
+
+  .dappled-shadow,
+  .dappled-shadow.ds-left,
+  .dappled-shadow.ds-right {
+    transform: none;
+  }
+
+  .stone-card,
+  .stone-card.in-view,
+  .stone-card.in-view:hover {
+    transition: none;
+    opacity: 1;
+    transform: none;
+  }
+}

@@ -1,0 +1,160 @@
+/* ============================================================
+   BAMBOO PALETTE (淡竹雾 · 竹宣纸 · 墨竹青) + SHARED TOKENS
+   ============================================================ */
+:root {
+  --bg-canvas: #EAF0E6;      /* 淡竹雾主画布 */
+  --bg-panel: #F7F9F4;       /* 竹宣纸面板 / 阅读面 */
+  --bg-tinted: #E0EAD9;      /* 若竹柔底 */
+  --bg-slat: #F3F6EE;        /* 竹简本色 */
+  --bg-code: #E4ECE0;        /* 代码块淡竹底 */
+  --ink-primary: #1B2D1F;    /* 墨竹深绿 (AAA 12.5:1+) */
+  --ink-muted: #445E48;      /* 烟竹灰绿 (AA 5.8:1+) */
+  --accent: #3D6B44;         /* 竹青强调色 */
+  --bamboo-tender: #A7C99E;  /* 嫩竹叶高亮（配深字 AAA） */
+  --border-soft: #C4D3BD;    /* 竹节细线 */
+  --border-ui: #8AA684;      /* 竹节强调线 */
+  --border-inner: #DCE6D7;   /* 内部细分隔线 */
+
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-breeze: cubic-bezier(0.45, 0.05, 0.55, 0.95);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: "LXGW WenKai Screen", "LXGW WenKai", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  overflow-x: hidden;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+.font-serif {
+  font-family: "LXGW WenKai Screen", "LXGW WenKai", "Kaiti SC", "STKaiti", "Songti SC", Georgia, serif;
+}
+
+.font-display {
+  font-family: "Newsreader", Georgia, "LXGW WenKai Screen", serif;
+  font-optical-sizing: auto;
+}
+
+.font-mono {
+  font-family: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+}
+
+.container {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 32px;
+  position: relative;
+  z-index: 2;
+}
+
+@media (max-width: 680px) {
+  .container {
+    padding: 0 20px;
+  }
+}
+
+/* Shared link roll & reveal primitives */
+.reveal-mask {
+  display: block;
+  overflow: hidden;
+}
+
+.reveal-line {
+  display: block;
+  transform: translateY(108%);
+  opacity: 0;
+  transition: transform 1.0s var(--ease-out-expo), opacity 0.75s ease;
+}
+
+.is-visible .reveal-line {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.d-1 { transition-delay: 0.08s; }
+.d-2 { transition-delay: 0.22s; }
+.d-3 { transition-delay: 0.36s; }
+.d-4 { transition-delay: 0.48s; }
+
+.roll-link {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  height: 1.35em;
+  line-height: 1.35em;
+  vertical-align: middle;
+}
+
+.roll-link span {
+  display: block;
+  transition: transform 0.42s var(--ease-out-expo);
+}
+
+.roll-link span:last-child {
+  position: absolute;
+  left: 0;
+  top: 100%;
+}
+
+.roll-link:hover span {
+  transform: translateY(-100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.001ms;
+  }
+
+  .reveal-line,
+  .is-visible .reveal-line {
+    transition: none;
+    transform: none;
+    opacity: 1;
+  }
+
+  .roll-link span,
+  .roll-link:hover span {
+    transition: none;
+    transform: none;
+  }
+}

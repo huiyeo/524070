@@ -1,6 +1,9 @@
 dist/
+node_modules/
+.astro/
 __pycache__/
 *.pyc
 deploy.env
 .env
 .wrangler/
+
