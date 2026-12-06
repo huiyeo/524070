@@ -1,57 +1,29 @@
-import functools
-import http.server
 import json
 import re
-import shutil
 import struct
-import subprocess
-import tempfile
-import threading
+import sys
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-try:
-    from playwright.sync_api import sync_playwright
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-    HAS_PLAYWRIGHT = True
-except ImportError:
-    HAS_PLAYWRIGHT = False
-
-CHROME_BIN = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
-ROOT = Path(__file__).resolve().parent.parent
-
-
-class _QuietHandler(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, format: str, *args: object) -> None:
-        return
-
-
-def build_astro(out_dir: Path) -> Path:
-    proc = subprocess.run(
-        ["npx", "--no-install", "astro", "build", "--outDir", str(out_dir)],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if proc.returncode != 0:
-        raise AssertionError(
-            f"astro build failed (exit {proc.returncode}):\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
-        )
-    return out_dir
+from astro_test_helpers import (  # noqa: E402
+    CHROME_BIN,
+    HAS_PLAYWRIGHT,
+    ROOT,
+    attach_strict_listeners,
+    get_shared_astro_dist,
+    start_static_server,
+    sync_playwright,
+)
 
 
 class TestAstroHomeBuildSeam(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls._tmp = tempfile.TemporaryDirectory()
-        cls.dist_dir = Path(cls._tmp.name) / "dist"
-        build_astro(cls.dist_dir)
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls._tmp.cleanup()
+        cls.dist_dir = get_shared_astro_dist()
 
     def test_builds_home_en_redirect_robots_and_sitemap_excluding_en(self) -> None:
         self.assertTrue((self.dist_dir / "index.html").is_file())
@@ -261,6 +233,40 @@ class TestAstroHomeBuildSeam(unittest.TestCase):
         ):
             self.assertIn(required_selector, rm_css, f"Missing reduced-motion override for {required_selector}")
 
+    def test_legacy_build_retired_english_articles_archived_and_public_go_assets(self) -> None:
+        # Archived legacy English articles exist in repo and never emit public /en/articles/ pages
+        archive_dir = ROOT / "docs" / "archive" / "en-articles"
+        for filename in ("vps-hardening.en.md", "why-static-go.en.md"):
+            archived = archive_dir / filename
+            self.assertTrue(archived.is_file(), f"Missing archived English article: {archived}")
+            self.assertTrue(archived.read_text(encoding="utf-8").strip())
+
+        self.assertFalse((self.dist_dir / "en" / "articles").exists(), "Archived EN articles must not build into dist/en/articles/")
+        en_html_files = sorted(p.relative_to(self.dist_dir).as_posix() for p in (self.dist_dir / "en").rglob("*.html"))
+        self.assertEqual(en_html_files, ["en/index.html"])
+
+        # Retired legacy Python builder, VPS deploy scripts, old content/, src/assets/, and obsolete tests are gone
+        for retired in (
+            "build.py",
+            "deploy.sh",
+            "deploy.env.example",
+            "content",
+            "src/assets",
+            "tests/test_markdown.py",
+            "tests/test_site_build.py",
+            "tests/test_content_integrity.py",
+            "tests/test_board_browser.py",
+        ):
+            self.assertFalse((ROOT / retired).exists(), f"Retired legacy path still exists: {retired}")
+
+        # Canonical /go/ assets live in public/assets/ and are emitted natively to dist/assets/
+        for rel in ("assets/board.js", "assets/go-board.css", "favicon.svg"):
+            src_file = ROOT / "public" / rel
+            out_file = self.dist_dir / rel
+            self.assertTrue(src_file.is_file(), f"Missing canonical static asset: {src_file}")
+            self.assertTrue(out_file.is_file(), f"Missing built static asset: {out_file}")
+            self.assertEqual(out_file.read_bytes(), src_file.read_bytes(), f"Asset mismatch for {rel}")
+
 
 @unittest.skipUnless(
     HAS_PLAYWRIGHT and CHROME_BIN,
@@ -269,16 +275,8 @@ class TestAstroHomeBuildSeam(unittest.TestCase):
 class TestAstroHomeBrowserSeam(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls._tmp = tempfile.TemporaryDirectory()
-        cls.dist_dir = Path(cls._tmp.name) / "dist"
-        build_astro(cls.dist_dir)
-
-        handler = functools.partial(_QuietHandler, directory=str(cls.dist_dir))
-        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
-        cls.port = cls.server.server_address[1]
-        cls.base_url = f"http://127.0.0.1:{cls.port}"
-        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
-        cls.thread.start()
+        cls.dist_dir = get_shared_astro_dist()
+        cls.server, cls.base_url = start_static_server(cls.dist_dir)
 
         cls._pw = sync_playwright().start()
         cls.browser = cls._pw.chromium.launch(
@@ -293,36 +291,10 @@ class TestAstroHomeBrowserSeam(unittest.TestCase):
         cls._pw.stop()
         cls.server.shutdown()
         cls.server.server_close()
-        cls._tmp.cleanup()
 
     def _attach_strict_listeners(self, page) -> tuple[list[str], list[str]]:
-        errors: list[str] = []
         loaded_fonts: list[str] = []
-
-        page.route(
-            "https://cdn.staticfile.net/**",
-            lambda route: route.fulfill(status=200, content_type="text/css", body="/* mocked external CJK font */"),
-        )
-        page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
-        page.on(
-            "console",
-            lambda m: errors.append(f"console.{m.type}: {m.text}") if m.type == "error" else None,
-        )
-
-        def on_response(resp) -> None:
-            url = resp.url
-            if url.startswith(self.base_url):
-                if resp.status >= 400:
-                    errors.append(f"http {resp.status}: {url}")
-                elif ".woff2" in url and resp.status == 200:
-                    loaded_fonts.append(url)
-
-        def on_request_failed(req) -> None:
-            if req.url.startswith(self.base_url):
-                errors.append(f"requestfailed: {req.url} ({req.failure})")
-
-        page.on("response", on_response)
-        page.on("requestfailed", on_request_failed)
+        errors = attach_strict_listeners(page, self.base_url, loaded_fonts=loaded_fonts)
         return errors, loaded_fonts
 
     def test_home_loads_zero_errors_zero_webgl_self_hosted_fonts_and_stepping_stones(self) -> None:

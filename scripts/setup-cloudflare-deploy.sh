@@ -256,7 +256,7 @@ open_url "https://github.com/huiyeo/524070/actions/workflows/ci.yml"
 pause "等 deploy 任务变绿后，按回车打开站点验收..."
 open_url "https://524070.xyz/"
 open_url "https://www.524070.xyz/"
-step "确认 https://524070.xyz/、https://www.524070.xyz/ 与 /en/ 都能正常打开玻璃苔庭。"
+step "确认 https://524070.xyz/ 与 https://www.524070.xyz/ 正常展示竹林主页，/go/ 打开玻璃苔庭，/en/ 自动重定向回首页。"
 pause "验收完成？按回车结束引导"
 
 finish

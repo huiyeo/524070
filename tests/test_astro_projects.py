@@ -1,55 +1,26 @@
-import functools
-import http.server
 import json
 import re
-import shutil
-import subprocess
-import tempfile
-import threading
+import sys
 import unittest
 from pathlib import Path
 
-try:
-    from playwright.sync_api import sync_playwright
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-    HAS_PLAYWRIGHT = True
-except ImportError:
-    HAS_PLAYWRIGHT = False
-
-CHROME_BIN = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
-ROOT = Path(__file__).resolve().parent.parent
-
-
-class _QuietHandler(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, format: str, *args: object) -> None:
-        return
-
-
-def build_astro(out_dir: Path) -> Path:
-    proc = subprocess.run(
-        ["npx", "--no-install", "astro", "build", "--outDir", str(out_dir)],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if proc.returncode != 0:
-        raise AssertionError(
-            f"astro build failed (exit {proc.returncode}):\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
-        )
-    return out_dir
+from astro_test_helpers import (  # noqa: E402
+    CHROME_BIN,
+    HAS_PLAYWRIGHT,
+    attach_strict_listeners,
+    get_shared_astro_dist,
+    start_static_server,
+    sync_playwright,
+)
 
 
 class TestAstroProjectsBuildSeam(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls._tmp = tempfile.TemporaryDirectory()
-        cls.dist_dir = Path(cls._tmp.name) / "dist"
-        build_astro(cls.dist_dir)
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls._tmp.cleanup()
+        cls.dist_dir = get_shared_astro_dist()
 
     def test_builds_two_project_pages_with_specs_toc_codeblocks_and_clean_metadata(self) -> None:
         expected_projects = {
@@ -210,16 +181,8 @@ class TestAstroProjectsBuildSeam(unittest.TestCase):
 class TestAstroProjectsBrowserSeam(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls._tmp = tempfile.TemporaryDirectory()
-        cls.dist_dir = Path(cls._tmp.name) / "dist"
-        build_astro(cls.dist_dir)
-
-        handler = functools.partial(_QuietHandler, directory=str(cls.dist_dir))
-        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
-        cls.port = cls.server.server_address[1]
-        cls.base_url = f"http://127.0.0.1:{cls.port}"
-        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
-        cls.thread.start()
+        cls.dist_dir = get_shared_astro_dist()
+        cls.server, cls.base_url = start_static_server(cls.dist_dir)
 
         cls._pw = sync_playwright().start()
         cls.browser = cls._pw.chromium.launch(
@@ -234,31 +197,9 @@ class TestAstroProjectsBrowserSeam(unittest.TestCase):
         cls._pw.stop()
         cls.server.shutdown()
         cls.server.server_close()
-        cls._tmp.cleanup()
 
     def _attach_strict_listeners(self, page) -> list[str]:
-        errors: list[str] = []
-        page.route(
-            "https://cdn.staticfile.net/**",
-            lambda route: route.fulfill(status=200, content_type="text/css", body="/* mocked external CJK font */"),
-        )
-        page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
-        page.on(
-            "console",
-            lambda m: errors.append(f"console.{m.type}: {m.text}") if m.type == "error" else None,
-        )
-
-        def on_response(resp) -> None:
-            if resp.url.startswith(self.base_url) and resp.status >= 400:
-                errors.append(f"http {resp.status}: {resp.url}")
-
-        def on_request_failed(req) -> None:
-            if req.url.startswith(self.base_url):
-                errors.append(f"requestfailed: {req.url} ({req.failure})")
-
-        page.on("response", on_response)
-        page.on("requestfailed", on_request_failed)
-        return errors
+        return attach_strict_listeners(page, self.base_url)
 
     def test_desktop_slats_unfurl_without_text_reflow_keyboard_switch_and_navigate(self) -> None:
         context = self.browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1)

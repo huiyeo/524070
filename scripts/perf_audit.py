@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Measure interactive WebGL frame latency in headless Chrome (SwiftShader) for before/after comparisons."""
+"""Measure /go/ interactive WebGL frame latency in headless Chrome (SwiftShader) for before/after comparisons."""
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import functools
 import http.server
 import json
 import shutil
 import statistics
+import subprocess
 import sys
 import tempfile
 import threading
@@ -16,14 +18,26 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-
-from build import CONTENT_DIR, SRC_ASSETS, build_site  # noqa: E402
 
 
 class _QuietHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, format: str, *args: object) -> None:
         return
+
+
+def _build_astro(out_dir: Path) -> Path:
+    proc = subprocess.run(
+        ["npx", "--no-install", "astro", "build", "--outDir", str(out_dir)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"astro build failed (exit {proc.returncode}):\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+        )
+    return out_dir
 
 
 def _summarize(deltas: list[float]) -> dict[str, float]:
@@ -63,7 +77,14 @@ def _collect_raf(page, n_frames: int) -> list[float]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Benchmark 524070 interactive frame latency under headless Chrome.")
+    parser = argparse.ArgumentParser(
+        description="Benchmark 524070 /go/ interactive WebGL frame latency under headless Chrome."
+    )
+    parser.add_argument(
+        "--dist",
+        default="",
+        help="Optional pre-built Astro dist/ directory to serve instead of running astro build",
+    )
     parser.add_argument("--width", type=int, default=640)
     parser.add_argument("--height", type=int, default=400)
     parser.add_argument("--dpr", type=float, default=1.0)
@@ -82,9 +103,15 @@ def main() -> int:
         print("Chrome/Chromium not found on PATH.", file=sys.stderr)
         return 1
 
-    with tempfile.TemporaryDirectory() as tmp:
-        dist_dir = Path(tmp) / "dist"
-        build_site(CONTENT_DIR, SRC_ASSETS, dist_dir)
+    with contextlib.ExitStack() as stack:
+        if args.dist:
+            dist_dir = Path(args.dist).resolve()
+            if not dist_dir.is_dir():
+                print(f"--dist directory does not exist: {dist_dir}", file=sys.stderr)
+                return 1
+        else:
+            tmp = stack.enter_context(tempfile.TemporaryDirectory(prefix="524070-perf-"))
+            dist_dir = _build_astro(Path(tmp) / "dist")
 
         server = http.server.ThreadingHTTPServer(
             ("127.0.0.1", 0),
@@ -92,75 +119,74 @@ def main() -> int:
         )
         port = server.server_address[1]
         threading.Thread(target=server.serve_forever, daemon=True).start()
+        stack.callback(server.server_close)
+        stack.callback(server.shutdown)
 
-        try:
-            with sync_playwright() as p:
-                browser = p.chromium.launch(
-                    executable_path=chrome,
-                    headless=True,
-                    args=[
-                        "--use-gl=angle",
-                        "--use-angle=swiftshader",
-                        "--enable-webgl",
-                        "--ignore-gpu-blocklist",
-                        "--no-sandbox",
-                    ],
+        with sync_playwright() as p:
+            browser = p.chromium.launch(
+                executable_path=chrome,
+                headless=True,
+                args=[
+                    "--use-gl=angle",
+                    "--use-angle=swiftshader",
+                    "--enable-webgl",
+                    "--ignore-gpu-blocklist",
+                    "--no-sandbox",
+                ],
+            )
+            try:
+                page = browser.new_page(
+                    viewport={"width": args.width, "height": args.height},
+                    device_scale_factor=args.dpr,
                 )
-                try:
-                    page = browser.new_page(
-                        viewport={"width": args.width, "height": args.height},
-                        device_scale_factor=args.dpr,
-                    )
-                    cdp = page.context.new_cdp_session(page)
-                    cdp.send("Performance.enable")
+                cdp = page.context.new_cdp_session(page)
+                cdp.send("Performance.enable")
 
-                    t0 = time.perf_counter()
-                    page.goto(f"http://127.0.0.1:{port}/", wait_until="domcontentloaded")
-                    page.wait_for_function("() => window.__boardReady === true", polling=100, timeout=15000)
-                    boot_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+                t0 = time.perf_counter()
+                page.goto(f"http://127.0.0.1:{port}/go/", wait_until="domcontentloaded")
+                page.wait_for_function("() => window.__boardReady === true", polling=100, timeout=15000)
+                boot_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
-                    _collect_raf(page, 2)
-                    idle_deltas = _collect_raf(page, args.frames)
+                _collect_raf(page, 2)
+                idle_deltas = _collect_raf(page, args.frames)
 
-                    page.mouse.move(args.width * 0.5, args.height * 0.5)
-                    page.mouse.down()
-                    pan_deltas: list[float] = []
-                    for i in range(args.pan_steps):
-                        page.mouse.move(args.width * 0.5 + (i + 1) * 22, args.height * 0.5 + (i + 1) * 8)
-                        pan_deltas.extend(_collect_raf(page, 1))
-                    page.mouse.up()
+                page.mouse.move(args.width * 0.5, args.height * 0.5)
+                page.mouse.down()
+                pan_deltas: list[float] = []
+                for i in range(args.pan_steps):
+                    page.mouse.move(args.width * 0.5 + (i + 1) * 22, args.height * 0.5 + (i + 1) * 8)
+                    pan_deltas.extend(_collect_raf(page, 1))
+                page.mouse.up()
 
-                    page.locator('#stones-nav button[data-stone="notes"]').focus()
-                    page.keyboard.press("Enter")
-                    page.wait_for_function(
-                        "() => document.getElementById('panel').classList.contains('open')",
-                        polling=100,
-                        timeout=10000,
-                    )
-                    panel_open_deltas = _collect_raf(page, args.frames)
+                page.locator('#stones-nav button[data-stone="notes"]').focus()
+                page.keyboard.press("Enter")
+                page.wait_for_function(
+                    "() => document.getElementById('panel').classList.contains('open')",
+                    polling=100,
+                    timeout=10000,
+                )
+                panel_open_deltas = _collect_raf(page, args.frames)
 
-                    page.keyboard.press("Escape")
-                    ripple_deltas = _collect_raf(page, args.frames)
+                page.keyboard.press("Escape")
+                ripple_deltas = _collect_raf(page, args.frames)
 
-                    metrics_raw = cdp.send("Performance.getMetrics")["metrics"]
-                    metrics = {
-                        m["name"]: round(m["value"], 4)
-                        for m in metrics_raw
-                        if m["name"] in {"ScriptDuration", "TaskDuration", "LayoutDuration", "RecalcStyleDuration"}
-                    }
-                    canvas_info = page.evaluate(
-                        """() => {
-                            const c = document.getElementById('c');
-                            return c ? { cssW: c.clientWidth, cssH: c.clientHeight, bufW: c.width, bufH: c.height } : null;
-                        }"""
-                    )
-                finally:
-                    browser.close()
-        finally:
-            server.shutdown()
-            server.server_close()
+                metrics_raw = cdp.send("Performance.getMetrics")["metrics"]
+                metrics = {
+                    m["name"]: round(m["value"], 4)
+                    for m in metrics_raw
+                    if m["name"] in {"ScriptDuration", "TaskDuration", "LayoutDuration", "RecalcStyleDuration"}
+                }
+                canvas_info = page.evaluate(
+                    """() => {
+                        const c = document.getElementById('c');
+                        return c ? { cssW: c.clientWidth, cssH: c.clientHeight, bufW: c.width, bufH: c.height } : null;
+                    }"""
+                )
+            finally:
+                browser.close()
 
     report = {
+        "route": "/go/",
         "viewport": f"{args.width}x{args.height}@{args.dpr}x",
         "canvas": canvas_info,
         "boot_ms": boot_ms,
