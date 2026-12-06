@@ -15,7 +15,7 @@ export const site = {
   tagline: ['喧嚣之外，留一处竹影摇曳的安静角落。', '入林、踏石、展卷，记录折腾与慢思考。'] as const,
   githubUrl: 'https://github.com/huiyeo',
   email: undefined as string | undefined,
-  rssUrl: undefined as string | undefined,
+  rssUrl: '/rss.xml' as string | undefined,
   ogImage: '/og-cover.png',
   identities: ['竹下数字角落', '轻量静态主义', '折腾与思考录'] as const,
   steps: [

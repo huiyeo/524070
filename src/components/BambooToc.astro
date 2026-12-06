@@ -1,0 +1,107 @@
+---
+export interface TocHeading {
+  depth: number;
+  slug: string;
+  text: string;
+}
+
+export interface Props {
+  headings: readonly TocHeading[];
+}
+
+const { headings } = Astro.props;
+const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
+---
+{
+  tocHeadings.length > 0 && (
+    <div class="toc-box">
+      <div class="toc-label font-mono">Bamboo Spine · 竹节目录</div>
+      <div class="toc-spine-wrap" id="toc-spine">
+        <div class="toc-track" aria-hidden="true"></div>
+        <div class="toc-fill" id="toc-fill" aria-hidden="true"></div>
+        <ul class="toc-list">
+          {tocHeadings.map((h, idx) => (
+            <li class:list={['toc-item', { active: idx === 0, 'toc-sub': h.depth === 3 }]} data-toc={h.slug}>
+              <svg class="toc-leaf" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                <path d="M1 9 C5 4, 10 3, 13 5 C9 8, 5 9, 1 9 Z" fill="#3D6B44" />
+              </svg>
+              <a href={`#${h.slug}`}>{h.text}</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
+<script>
+  const topFill = document.getElementById('top-progress-fill');
+  const tocFill = document.getElementById('toc-fill');
+  const tocItems = Array.from(document.querySelectorAll<HTMLLIElement>('.toc-item'));
+  const headings = tocItems
+    .map((item) => {
+      const id = item.getAttribute('data-toc');
+      return id ? document.getElementById(id) : null;
+    })
+    .filter((el): el is HTMLElement => el !== null);
+
+  let ticking = false;
+
+  function updateReadingProgress() {
+    ticking = false;
+    const docH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const pct = Math.min(1, Math.max(0, window.scrollY / docH));
+    if (topFill) {
+      topFill.style.transform = `scaleX(${pct.toFixed(3)})`;
+    }
+    if (tocFill) {
+      tocFill.style.transform = `scaleY(${Math.max(0.08, pct).toFixed(3)})`;
+    }
+
+    if (headings.length === 0) return;
+
+    let activeIdx = 0;
+    const triggerY = window.innerHeight * 0.34;
+    headings.forEach((h, idx) => {
+      if (h.getBoundingClientRect().top <= triggerY) {
+        activeIdx = idx;
+      }
+    });
+
+    if (window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 24) {
+      activeIdx = headings.length - 1;
+    }
+
+    tocItems.forEach((item, idx) => {
+      item.classList.toggle('active', idx === activeIdx);
+    });
+  }
+
+  const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  tocItems.forEach((item) => {
+    const link = item.querySelector('a');
+    if (!link) return;
+    link.addEventListener('click', (e) => {
+      const id = item.getAttribute('data-toc');
+      const target = id ? document.getElementById(id) : null;
+      if (!target) return;
+      e.preventDefault();
+      target.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
+      history.replaceState(null, '', `#${id}`);
+      requestAnimationFrame(updateReadingProgress);
+    });
+  });
+
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(updateReadingProgress);
+      }
+    },
+    { passive: true }
+  );
+  window.addEventListener('resize', updateReadingProgress);
+  updateReadingProgress();
+</script>
