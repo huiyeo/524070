@@ -1,0 +1,44 @@
+---
+import { site } from '../data/site';
+---
+<section id="path" class="path-section">
+  <div class="section-kicker font-mono">01 · Stepping Stones / 步阶</div>
+  <h2 class="section-heading font-serif">此刻</h2>
+
+  <div class="stepping-stones">
+    {
+      site.steps.map((step) => (
+        <article class="stone-card js-observe">
+          <div class="stone-num font-mono">
+            <span>{step.code}</span>
+            <span>{step.tag}</span>
+          </div>
+          <h3 class="stone-title font-serif">{step.title}</h3>
+          <p class="stone-body">{step.body}</p>
+        </article>
+      ))
+    }
+  </div>
+</section>
+
+<script>
+  const cards = document.querySelectorAll<HTMLElement>('.stone-card.js-observe');
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+  if (reduceMotion || typeof IntersectionObserver === 'undefined') {
+    cards.forEach((card) => card.classList.add('in-view'));
+  } else {
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('in-view');
+            io.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.16 }
+    );
+    cards.forEach((card) => io.observe(card));
+  }
+</script>

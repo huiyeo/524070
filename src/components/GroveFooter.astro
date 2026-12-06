@@ -1,0 +1,59 @@
+---
+import { site } from '../data/site';
+---
+<footer class="grove-footer" id="contact">
+  <div class="footer-seal-group">
+    <span class="bamboo-emblem" aria-hidden="true">
+      <svg width="28" height="32" viewBox="0 0 28 32" fill="none">
+        <path d="M14 30 L14 19.5 M14 16.5 L14 7.5 M14 4.8 L14 2" stroke="#3D6B44" stroke-width="2.4" stroke-linecap="round" />
+        <path d="M10.8 18 L17.2 18 M11.2 6.2 L16.8 6.2" stroke="#1B2D1F" stroke-width="1.5" stroke-linecap="round" />
+        <path d="M14 17.8 C18.8 14.2, 23.2 14.2, 26 16.4 C22.2 17.2, 18.2 17.7, 14 17.8 Z" fill="#3D6B44" />
+        <path d="M14 8.2 C9.2 5.2, 4.8 5.4, 2 7.8 C5.8 8.4, 9.8 8.6, 14 8.2 Z" fill="#7CA378" />
+      </svg>
+    </span>
+    <div class="footer-note">
+      <div class="footer-copyright font-mono">© 2026 {site.author} · {site.domain}</div>
+      <div id="grove-time-note">此刻 · 竹林静默</div>
+    </div>
+  </div>
+  <div class="footer-links font-mono">
+    {
+      site.email && (
+        <a href={`mailto:${site.email}`} class="roll-link">
+          <span>Email</span>
+          <span>Email</span>
+        </a>
+      )
+    }
+    <a href={site.githubUrl} target="_blank" rel="noopener noreferrer" class="roll-link">
+      <span>GitHub</span>
+      <span>GitHub</span>
+    </a>
+    {
+      site.rssUrl && (
+        <a href={site.rssUrl} class="roll-link">
+          <span>RSS</span>
+          <span>RSS</span>
+        </a>
+      )
+    }
+  </div>
+</footer>
+
+<script>
+  const timeNote = document.getElementById('grove-time-note');
+  if (timeNote) {
+    const h = new Date().getHours();
+    const phrase =
+      h >= 5 && h < 9
+        ? '此刻 · 晨雾微起，竹露未晞'
+        : h >= 9 && h < 14
+          ? '此刻 · 日影穿竹，清风徐来'
+          : h >= 14 && h < 18
+            ? '此刻 · 午后竹阴，宜慢思考'
+            : h >= 18 && h < 22
+              ? '此刻 · 暮色入林，灯火可亲'
+              : '此刻 · 深夜竹静，万籁俱寂';
+    timeNote.textContent = phrase;
+  }
+</script>
