@@ -190,30 +190,7 @@ export default function rehypeBambooSidenotes() {
       return index + 2;
     });
 
-    // 3. Prepend bamboo joint node to article h2 headings
-    visit(tree, 'element', (node) => {
-      if (node.tagName !== 'h2') return;
-      const children = node.children || [];
-      const alreadyHasNode = children.some(
-        (child) =>
-          child.type === 'element' &&
-          Array.isArray(child.properties?.className) &&
-          child.properties.className.includes('h2-node')
-      );
-      if (!alreadyHasNode) {
-        node.children = [
-          {
-            type: 'element',
-            tagName: 'span',
-            properties: { className: ['h2-node'], ariaHidden: 'true' },
-            children: [],
-          },
-          ...children,
-        ];
-      }
-    });
-
-    // 4. Attach extracted sidenotes to Astro frontmatter metadata
+    // 3. Attach extracted sidenotes to Astro frontmatter metadata
     file.data.astro ??= {};
     file.data.astro.frontmatter ??= {};
     file.data.astro.frontmatter.sidenotes = sidenotes;

@@ -44,11 +44,3 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-
-.project-pager {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.project-pager .pager-card.next {
-  grid-column: 1;
-}

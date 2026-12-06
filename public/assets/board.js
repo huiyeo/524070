@@ -1424,6 +1424,10 @@ function initGoBoard() {
   });
 
   plainBtn?.addEventListener("click", () => {
+    const enteringPlain = document.documentElement.classList.contains("board-live");
+    if (enteringPlain && state.readingSlug) {
+      closeArticle(true);
+    }
     document.documentElement.classList.toggle("board-live");
     syncPlainButton();
     if (document.documentElement.classList.contains("board-live")) {

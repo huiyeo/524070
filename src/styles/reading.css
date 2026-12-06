@@ -320,7 +320,15 @@
 }
 
 @media (max-width: 980px) {
-  .sn-inline.open {
+  .sn-inline {
+    display: block;
+  }
+
+  html.js-enhanced .sn-inline {
+    display: none;
+  }
+
+  html.js-enhanced .sn-inline.open {
     display: block;
   }
 }
@@ -675,13 +683,16 @@
     transition: none;
   }
 
+  .back-grove,
+  .back-grove:hover,
   .back-arrow,
   .back-grove:hover .back-arrow {
     transition: none;
     transform: none;
   }
 
-  .prose a {
+  .prose a,
+  .prose a:hover {
     transition: none;
   }
 
@@ -693,7 +704,8 @@
   }
 
   .sn-inline,
-  .sn-inline.open {
+  html.js-enhanced .sn-inline,
+  html.js-enhanced .sn-inline.open {
     transition: none;
   }
 
@@ -702,6 +714,7 @@
   }
 
   .toc-item,
+  .toc-item.toc-sub,
   .toc-item::before,
   .toc-leaf,
   .toc-item.active,
@@ -716,7 +729,9 @@
   }
 
   .pager-card,
-  .pager-card:hover {
+  .pager-card:hover,
+  .pager-card.next,
+  .pager-card.next:hover {
     transition: none;
     transform: none;
   }

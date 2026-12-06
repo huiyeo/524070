@@ -187,12 +187,27 @@ class TestAstroArticlesBuildSeam(unittest.TestCase):
         for required_selector in (
             ".branch-sway",
             ".top-progress-fill",
+            ".back-grove",
+            ".back-grove:hover",
             ".back-grove:hover .back-arrow",
+            ".prose a:hover",
             ".toc-item.active .toc-leaf",
+            ".pager-card",
             ".pager-card:hover",
-            ".sn-inline.open",
+            ".copy-btn",
+            ".copy-btn.copied",
+            ".sn-ref",
+            ".sn-ref.active",
+            ".sn-card",
+            ".sn-card.highlight",
+            "html.js-enhanced .sn-inline",
+            "html.js-enhanced .sn-inline.open",
         ):
-            self.assertIn(required_selector, rm_css, f"Missing reduced-motion override for {required_selector}")
+            self.assertRegex(
+                rm_css,
+                rf"(?:^|[{{}},])\s*{re.escape(required_selector)}\s*[,{{]",
+                f"Missing reduced-motion override for {required_selector}",
+            )
 
     def test_homepage_growing_culm_section_and_reduced_motion(self) -> None:
         home_html = (self.dist_dir / "index.html").read_text(encoding="utf-8")
@@ -223,14 +238,16 @@ class TestAstroArticlesBuildSeam(unittest.TestCase):
         )
         rm_css = "\n".join(rm_blocks)
         for required_selector in (
-            ".culm-fill",
-            ".culm-node-item.sprouted",
-            ".culm-node-item.lit",
+            "html.js-enhanced .culm-fill",
+            "html.js-enhanced .culm-node-item",
+            "html.js-enhanced .culm-node-item.sprouted",
             ".culm-node-item.sprouted .node-joint",
-            ".culm-node-item.lit .node-leaf-1",
-            ".culm-node-item.lit .node-leaf-2",
+            ".culm-node-item.sprouted .node-leaf-1",
+            ".culm-node-item.sprouted .node-leaf-2",
         ):
             self.assertIn(required_selector, rm_css, f"Missing reduced-motion override for {required_selector}")
+        self.assertNotIn(".culm-node-item.lit", css_bundle, "Redundant .culm-node-item.lit class should be removed")
+        self.assertNotIn(".culm-node-item.visible", css_bundle, "Redundant .culm-node-item.visible class should be removed")
 
         # Zero broken root-relative links across built HTML
         for html_file in sorted(self.dist_dir.rglob("*.html")):
@@ -426,6 +443,33 @@ class TestAstroArticlesBrowserSeam(unittest.TestCase):
             page.goto(f"{self.base_url}/articles/bamboo-home-notes/", wait_until="networkidle")
             branch_anim = page.evaluate("() => getComputedStyle(document.querySelector('.branch-sway')).animationName")
             self.assertEqual(branch_anim, "none")
+            self.assertEqual(errors, [])
+        finally:
+            context.close()
+
+    def test_article_mobile_no_js_displays_inline_sidenotes(self) -> None:
+        context = self.browser.new_context(
+            viewport={"width": 390, "height": 844},
+            device_scale_factor=1,
+            java_script_enabled=False,
+        )
+        page = context.new_page()
+        errors = self._attach_strict_listeners(page)
+        try:
+            page.goto(f"{self.base_url}/articles/bamboo-home-notes/", wait_until="networkidle")
+
+            self.assertFalse(page.locator(".side-rail").is_visible())
+            for n in (1, 2):
+                inline_note = page.locator(f"#sn-inline-{n}")
+                self.assertTrue(inline_note.is_visible(), f"Mobile sidenote {n} hidden without JS")
+                display = inline_note.evaluate("el => getComputedStyle(el).display")
+                self.assertEqual(display, "block")
+
+            self.assertIn("独立路由", page.locator("#sn-inline-1").inner_text())
+            self.assertIn("13.9:1", page.locator("#sn-inline-2").inner_text())
+
+            overflow = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth")
+            self.assertFalse(overflow, "Mobile no-JS article page has horizontal overflow")
             self.assertEqual(errors, [])
         finally:
             context.close()

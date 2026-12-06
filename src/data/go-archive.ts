@@ -48,7 +48,7 @@ export const goSite = {
   path: '/go/' as const,
   code: '524070',
   seal: '弈',
-  author: '524070',
+  author: 'huiyeo',
   lang: 'zh-CN',
   title: '524070 · 玻璃苔庭',
   description:

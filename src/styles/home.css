@@ -386,12 +386,17 @@
   border: 1px solid var(--border-soft);
   border-radius: 18px 6px 18px 6px;
   padding: 28px 26px;
-  opacity: 0;
-  transform: translateY(24px);
+  opacity: 1;
+  transform: none;
   transition: transform 0.75s var(--ease-out-expo), opacity 0.7s ease, border-color 0.3s ease, background-color 0.3s ease;
 }
 
-.stone-card.in-view {
+html.js-enhanced .stone-card {
+  opacity: 0;
+  transform: translateY(22px);
+}
+
+html.js-enhanced .stone-card.in-view {
   opacity: 1;
   transform: translateY(0);
 }
@@ -407,7 +412,8 @@
   }
 }
 
-.stone-card.in-view:hover {
+.stone-card:hover,
+html.js-enhanced .stone-card.in-view:hover {
   transform: translateY(2px);
   border-color: var(--accent);
 }
@@ -529,8 +535,10 @@
   }
 
   .stone-card,
-  .stone-card.in-view,
-  .stone-card.in-view:hover {
+  .stone-card:hover,
+  html.js-enhanced .stone-card,
+  html.js-enhanced .stone-card.in-view,
+  html.js-enhanced .stone-card.in-view:hover {
     transition: none;
     opacity: 1;
     transform: none;

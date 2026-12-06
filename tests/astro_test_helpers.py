@@ -21,7 +21,20 @@ except ImportError:
     sync_playwright = None
     HAS_PLAYWRIGHT = False
 
-CHROME_BIN = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
+def _find_chrome_bin() -> str | None:
+    system_bin = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
+    if system_bin:
+        return system_bin
+    cache_root = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or (Path.home() / ".cache" / "ms-playwright"))
+    if cache_root.is_dir():
+        for pattern in ("chromium-*/chrome-linux/chrome", "chromium-*/chrome-linux64/chrome"):
+            matches = sorted(cache_root.glob(pattern))
+            if matches:
+                return str(matches[-1])
+    return None
+
+
+CHROME_BIN = _find_chrome_bin()
 ROOT = Path(__file__).resolve().parent.parent
 
 _SHARED_DIST_DIR: Path | None = None

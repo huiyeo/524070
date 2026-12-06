@@ -51,19 +51,23 @@
   border-radius: 3px;
   background: linear-gradient(180deg, #6E9B6A 0%, #3D6B44 100%);
   transform-origin: top center;
-  transform: scaleY(0);
+  transform: scaleY(1);
   will-change: transform;
   transition: transform 0.14s linear;
+}
+
+html.js-enhanced .culm-fill {
+  transform: scaleY(0);
 }
 
 .culm-node-item {
   position: relative;
   margin-bottom: 28px;
-  background: rgba(247, 249, 244, 0.58);
-  border: 1px solid var(--border-soft);
+  background: var(--bg-panel);
+  border: 1px solid var(--accent);
   border-radius: 10px;
-  opacity: 0.45;
-  transform: translateX(10px);
+  opacity: 1;
+  transform: none;
   transition:
     opacity 0.6s var(--ease-out-expo),
     transform 0.6s var(--ease-out-expo),
@@ -71,20 +75,26 @@
     background-color 0.45s ease;
 }
 
+html.js-enhanced .culm-node-item {
+  background: rgba(247, 249, 244, 0.58);
+  border-color: var(--border-soft);
+  opacity: 0.45;
+  transform: translateX(10px);
+}
+
 .culm-node-item:last-child {
   margin-bottom: 0;
 }
 
-.culm-node-item.sprouted,
-.culm-node-item.visible,
-.culm-node-item.lit {
+html.js-enhanced .culm-node-item.sprouted {
   opacity: 1;
   transform: translateX(0);
   background: var(--bg-panel);
   border-color: var(--accent);
 }
 
-.culm-node-item:hover {
+.culm-node-item:hover,
+html.js-enhanced .culm-node-item:hover {
   border-color: var(--accent);
   background: var(--bg-panel);
 }
@@ -101,10 +111,12 @@
   top: 28px;
   width: 19px;
   height: 8px;
-  background: var(--bg-canvas);
-  border-top: 2.2px solid var(--border-soft);
-  border-bottom: 2.2px solid var(--border-soft);
+  background: var(--bamboo-tender);
+  border-top: 2.2px solid var(--accent);
+  border-bottom: 2.2px solid var(--accent);
   border-radius: 2px;
+  box-shadow: 0 0 0 4px rgba(167, 201, 158, 0.38);
+  transform: scaleX(1.12);
   transition:
     border-color 0.4s ease,
     background-color 0.4s ease,
@@ -113,9 +125,14 @@
   z-index: 2;
 }
 
-.culm-node-item.sprouted .node-joint,
-.culm-node-item.visible .node-joint,
-.culm-node-item.lit .node-joint {
+html.js-enhanced .culm-node-item .node-joint {
+  background: var(--bg-canvas);
+  border-color: var(--border-soft);
+  box-shadow: none;
+  transform: none;
+}
+
+html.js-enhanced .culm-node-item.sprouted .node-joint {
   border-color: var(--accent);
   background: var(--bamboo-tender);
   box-shadow: 0 0 0 4px rgba(167, 201, 158, 0.38);
@@ -137,22 +154,24 @@
 .node-leaf-2 {
   transform-box: fill-box;
   transform-origin: left center;
-  opacity: 0;
-  transform: scale(0) rotate(-24deg);
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
   transition: transform 0.72s cubic-bezier(0.34, 1.38, 0.64, 1), opacity 0.35s ease;
 }
 
-.node-leaf-2 {
+html.js-enhanced .culm-node-item .node-leaf-1 {
+  opacity: 0;
+  transform: scale(0) rotate(-24deg);
+}
+
+html.js-enhanced .culm-node-item .node-leaf-2 {
+  opacity: 0;
   transition-delay: 0.1s;
   transform: scale(0) rotate(22deg);
 }
 
-.culm-node-item.sprouted .node-leaf-1,
-.culm-node-item.visible .node-leaf-1,
-.culm-node-item.lit .node-leaf-1,
-.culm-node-item.sprouted .node-leaf-2,
-.culm-node-item.visible .node-leaf-2,
-.culm-node-item.lit .node-leaf-2 {
+html.js-enhanced .culm-node-item.sprouted .node-leaf-1,
+html.js-enhanced .culm-node-item.sprouted .node-leaf-2 {
   opacity: 1;
   transform: scale(1) rotate(0deg);
 }
@@ -189,16 +208,17 @@
    Selector specificity >= every animated / stateful selector above
    ============================================================ */
 @media (prefers-reduced-motion: reduce) {
-  .culm-fill {
+  .culm-fill,
+  html.js-enhanced .culm-fill {
     transition: none;
     transform: scaleY(1);
   }
 
   .culm-node-item,
-  .culm-node-item.sprouted,
-  .culm-node-item.visible,
-  .culm-node-item.lit,
-  .culm-node-item:hover {
+  .culm-node-item:hover,
+  html.js-enhanced .culm-node-item,
+  html.js-enhanced .culm-node-item.sprouted,
+  html.js-enhanced .culm-node-item:hover {
     transition: none;
     opacity: 1;
     transform: none;
@@ -207,9 +227,8 @@
   }
 
   .node-joint,
-  .culm-node-item.sprouted .node-joint,
-  .culm-node-item.visible .node-joint,
-  .culm-node-item.lit .node-joint {
+  html.js-enhanced .culm-node-item .node-joint,
+  html.js-enhanced .culm-node-item.sprouted .node-joint {
     transition: none;
     transform: scaleX(1.12);
     border-color: var(--accent);
@@ -218,12 +237,10 @@
 
   .node-leaf-1,
   .node-leaf-2,
-  .culm-node-item.sprouted .node-leaf-1,
-  .culm-node-item.sprouted .node-leaf-2,
-  .culm-node-item.visible .node-leaf-1,
-  .culm-node-item.visible .node-leaf-2,
-  .culm-node-item.lit .node-leaf-1,
-  .culm-node-item.lit .node-leaf-2 {
+  html.js-enhanced .culm-node-item .node-leaf-1,
+  html.js-enhanced .culm-node-item .node-leaf-2,
+  html.js-enhanced .culm-node-item.sprouted .node-leaf-1,
+  html.js-enhanced .culm-node-item.sprouted .node-leaf-2 {
     transition: none;
     opacity: 1;
     transform: scale(1) rotate(0deg);

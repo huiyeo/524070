@@ -1,6 +1,58 @@
 ---
-import { slats } from '../data/slats';
+import { getCollection } from 'astro:content';
+import { slatSpecs } from '../data/slats';
 import '../styles/slats.css';
+
+interface ResolvedBambooSlat {
+  readonly id: string;
+  readonly num: string;
+  readonly foldedTitle: string;
+  readonly meta: string;
+  readonly badge: string;
+  readonly title: string;
+  readonly description: string;
+  readonly footNote: string;
+  readonly href?: string;
+  readonly ctaLabel?: string;
+  readonly wipLabel?: string;
+}
+
+const projects = await getCollection('projects');
+const projectsById = new Map(projects.map((entry) => [entry.id, entry]));
+
+const slats: readonly ResolvedBambooSlat[] = slatSpecs.map((spec) => {
+  if (spec.kind === 'wip') {
+    return {
+      id: spec.id,
+      num: spec.num,
+      foldedTitle: spec.foldedTitle,
+      meta: spec.meta,
+      badge: spec.badge,
+      title: spec.title,
+      description: spec.description,
+      footNote: spec.footNote,
+      wipLabel: spec.wipLabel,
+    };
+  }
+
+  const entry = projectsById.get(spec.projectId);
+  if (!entry) {
+    throw new Error(`Missing project content entry for bamboo slat: ${spec.projectId}`);
+  }
+
+  return {
+    id: entry.id,
+    num: spec.num,
+    foldedTitle: spec.foldedTitle,
+    meta: `SLAT ${spec.num} · ${entry.data.year}`,
+    badge: entry.data.status,
+    title: entry.data.title,
+    description: entry.data.summary,
+    footNote: entry.data.stack,
+    href: `/projects/${entry.id}/`,
+    ctaLabel: spec.ctaLabel,
+  };
+});
 ---
 <section id="works" class="works-section">
   <div class="works-head-row">

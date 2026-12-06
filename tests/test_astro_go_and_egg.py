@@ -50,15 +50,21 @@ class TestAstroGoAndEggBuildSeam(unittest.TestCase):
         width, height = struct.unpack(">II", png_bytes[16:24])
         self.assertEqual((width, height), (1200, 630))
 
-        # JSON-LD parses cleanly
+        # JSON-LD parses cleanly and matches main site #person author name ("huiyeo")
         ld_matches = re.findall(
             r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>',
             go_html,
             re.S,
         )
         self.assertGreaterEqual(len(ld_matches), 1, "Missing JSON-LD on /go/")
+        person_names: list[str] = []
         for raw_ld in ld_matches:
-            json.loads(raw_ld)
+            parsed = json.loads(raw_ld)
+            for item in parsed.get("@graph", [parsed]):
+                if item.get("@id") == "https://524070.xyz/#person":
+                    person_names.append(str(item.get("name", "")))
+        self.assertEqual(person_names, ["huiyeo"], f"Expected #person name 'huiyeo' on /go/, got {person_names}")
+        self.assertIn("<span>524070</span>", go_html)
 
         # Early board-live boot + error fallback + module onerror fallback
         self.assertIn('classList.add("board-live")', go_html)
@@ -190,6 +196,26 @@ class TestAstroGoAndEggBuildSeam(unittest.TestCase):
                 else self.dist_dir / target.lstrip("/")
             )
             self.assertTrue(resolved.is_file(), f"Broken link {target} in /go/index.html")
+
+        # Reduced-motion specificity in /assets/go-board.css covers stateful/hover selectors
+        go_css = go_css_path.read_text(encoding="utf-8")
+        go_rm_blocks = re.findall(
+            r"@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{((?:[^{}]*|\{[^{}]*\})*)\}",
+            go_css,
+            re.S,
+        )
+        self.assertGreaterEqual(len(go_rm_blocks), 1, "Missing prefers-reduced-motion block in go-board.css")
+        go_rm_css = "\n".join(go_rm_blocks)
+        for required_selector in (
+            "#panel.open",
+            "#panel.reading",
+            ".hint-bar.faded",
+            ".brand:hover .brand-seal",
+            ".pill-link:hover",
+            '.pill-link[aria-pressed="true"]',
+            ".back-btn:hover",
+        ):
+            self.assertIn(required_selector, go_rm_css, f"Missing go-board.css reduced-motion override for {required_selector}")
 
     def test_homepage_bamboo_shoot_egg_occluded_contract_and_reduced_motion(self) -> None:
         home_html = (self.dist_dir / "index.html").read_text(encoding="utf-8")
@@ -409,9 +435,27 @@ class TestAstroGoAndEggBrowserSeam(unittest.TestCase):
             self.assertEqual(page.locator("#sound-toggle").get_attribute("aria-pressed"), "true")
             self.assertEqual(page.locator("#sound-toggle").text_content(), "声 · 开")
 
-            # Plain-view toggle switches cleanly to semantic fallback and back
+            # History coherence path 5: Toggling #plain-toggle while reading an inline article restores /go/
+            notes_btn = page.locator('#stones-nav button[data-stone="notes"]')
+            notes_btn.focus()
+            page.keyboard.press("Enter")
+            page.wait_for_function(
+                "() => document.getElementById('panel').classList.contains('open')",
+                polling=100,
+                timeout=10000,
+            )
+            page.locator("#panel-list a").first.click()
+            page.wait_for_function(
+                "() => document.getElementById('panel').classList.contains('reading')",
+                polling=100,
+                timeout=10000,
+            )
+            self.assertIn("/articles/", urlparse(page.url).path)
+
             page.locator("#plain-toggle").click()
+            self.assertEqual(urlparse(page.url).path, "/go/")
             self.assertFalse(page.evaluate("document.documentElement.classList.contains('board-live')"))
+            self.assertFalse(page.evaluate("document.getElementById('panel').classList.contains('reading')"))
             self.assertTrue(page.locator("main.sections").is_visible())
             self.assertEqual(page.locator("main.sections section[data-stone]").count(), 6)
             page.locator("#plain-toggle").click()

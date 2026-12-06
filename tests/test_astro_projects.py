@@ -36,13 +36,16 @@ class TestAstroProjectsBuildSeam(unittest.TestCase):
             self.assertIn(f'<link rel="canonical" href="https://524070.xyz/projects/{slug}/">', html)
             self.assertIn(title_fragment, html)
 
-            # Minimal navigation back to Bamboo Grove, without mode switcher or motion toggle
+            # Minimal navigation back to Bamboo Grove, without mode switcher, motion toggle, or sibling project pager
             self.assertIn('href="/"', html)
             self.assertIn("回到竹林", html)
             self.assertNotIn("mode-switch", html)
             self.assertNotIn("data-set-mode", html)
             self.assertNotIn("motion-toggle", html)
             self.assertNotIn("风动", html)
+            self.assertNotIn("另一件作品", html)
+            self.assertNotIn("project-pager", html)
+            self.assertNotIn("pager-card", html)
 
             # Top reading progress bar + oblique bamboo hero + 4-column structured specs
             self.assertIn('id="top-progress-fill"', html)
@@ -83,6 +86,10 @@ class TestAstroProjectsBuildSeam(unittest.TestCase):
                         graph_types.add(t)
             self.assertTrue({"CreativeWork", "WebPage"}.issubset(graph_types))
 
+        site_project_html = (self.dist_dir / "projects" / "site-524070" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("固定数量的棋子", site_project_html)
+        self.assertNotIn("固定数量的节点", site_project_html)
+
     def test_homepage_bamboo_slats_three_items_accessibility_and_zero_broken_links(self) -> None:
         home_html = (self.dist_dir / "index.html").read_text(encoding="utf-8")
 
@@ -100,10 +107,16 @@ class TestAstroProjectsBuildSeam(unittest.TestCase):
         self.assertIn("is-open", slat_blocks[0])
         self.assertIn('aria-expanded="true"', slat_blocks[0])
         self.assertIn("524070.xyz 站点演进", slat_blocks[0])
+        self.assertIn("运行中", slat_blocks[0])
+        self.assertIn("Astro · CSS · Cloudflare Workers", slat_blocks[0])
+        self.assertIn("拆分轻量阅读空间与独立交互空间", slat_blocks[0])
         self.assertIn('href="/projects/site-524070/"', slat_blocks[0])
 
         self.assertIn('aria-expanded="false"', slat_blocks[1])
         self.assertIn("轻量 VPS 安全底座与网关", slat_blocks[1])
+        self.assertIn("稳定运行", slat_blocks[1])
+        self.assertIn("Ubuntu · UFW · Caddy · Cloudflare Origin CA", slat_blocks[1])
+        self.assertIn("2 vCPU、2.4 GiB 内存", slat_blocks[1])
         self.assertIn('href="/projects/vps-gateway/"', slat_blocks[1])
 
         self.assertIn('aria-expanded="false"', slat_blocks[2])

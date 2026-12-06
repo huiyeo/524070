@@ -670,11 +670,21 @@ html:not(.board-live) .top-bar {
 @media (prefers-reduced-motion: reduce) {
   #panel,
   #panel.open,
+  #panel.reading,
   .hint-bar,
+  .hint-bar.faded,
   .brand-seal,
+  .brand:hover .brand-seal,
   a,
+  a:hover,
+  a:focus-visible,
   .pill-link,
-  .back-btn {
+  .pill-link:hover,
+  .pill-link:focus-visible,
+  .pill-link[aria-pressed="true"],
+  .back-btn,
+  .back-btn:hover,
+  .back-btn:focus-visible {
     transition: none;
   }
 }

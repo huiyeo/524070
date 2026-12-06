@@ -1,6 +1,7 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import rehypeBambooSidenotes from './src/plugins/rehype-bamboo-sidenotes.mjs';
+import rehypeBambooHeadings from './src/plugins/rehype-bamboo-headings.mjs';
 import rehypeBambooCodeblock from './src/plugins/rehype-bamboo-codeblock.mjs';
 
 export default defineConfig({
@@ -16,6 +17,6 @@ export default defineConfig({
     shikiConfig: {
       theme: 'vitesse-light',
     },
-    rehypePlugins: [rehypeBambooSidenotes, rehypeBambooCodeblock],
+    rehypePlugins: [rehypeBambooSidenotes, rehypeBambooHeadings, rehypeBambooCodeblock],
   },
 });
