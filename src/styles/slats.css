@@ -1,0 +1,426 @@
+/* ============================================================
+   SECTION 2: 竹简 · 展卷作品区 (Unfurling Bamboo Slats)
+   ============================================================ */
+.works-section {
+  position: relative;
+  margin-bottom: 112px;
+}
+
+.works-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.works-head-row .section-heading {
+  margin-bottom: 0;
+}
+
+/* Bamboo Scroll Container with two subtle horizontal weaving cords (韦编) */
+.bamboo-scroll-frame {
+  position: relative;
+  padding: 10px 0;
+}
+
+.bamboo-scroll-frame::before,
+.bamboo-scroll-frame::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border-ui) 8%, var(--border-ui) 92%, transparent);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.bamboo-scroll-frame::before {
+  top: 44px;
+}
+
+.bamboo-scroll-frame::after {
+  bottom: 44px;
+}
+
+.bamboo-slats {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 12px;
+  min-height: 360px;
+}
+
+.bamboo-slat {
+  position: relative;
+  flex: 0 0 82px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(138, 166, 132, 0) 0px,
+      rgba(138, 166, 132, 0) 27px,
+      rgba(138, 166, 132, 0.13) 27px,
+      rgba(138, 166, 132, 0.13) 28px
+    ),
+    var(--bg-slat);
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0;
+  transition:
+    flex-grow 0.9s var(--ease-out-expo),
+    flex-basis 0.9s var(--ease-out-expo),
+    background-color 0.45s ease,
+    border-color 0.45s ease;
+}
+
+/* Subtle bamboo node groove across top of each slat */
+.bamboo-slat::before {
+  content: "";
+  position: absolute;
+  top: 34px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  border-top: 1px solid rgba(138, 166, 132, 0.35);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.6);
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Soft rolled-edge shading on the right edge */
+.bamboo-slat::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  background: linear-gradient(90deg, rgba(27, 45, 31, 0), rgba(27, 45, 31, 0.055));
+  pointer-events: none;
+  z-index: 2;
+  transition: opacity 0.6s ease;
+}
+
+.bamboo-slat.is-open::after {
+  opacity: 0.35;
+}
+
+.bamboo-slat:hover:not(.is-open) {
+  background-color: var(--bg-panel);
+  border-color: var(--border-ui);
+}
+
+.bamboo-slat.is-open {
+  flex: 1 0 320px;
+  background-color: var(--bg-panel);
+  border-color: var(--accent);
+}
+
+.bamboo-slat:has(.slat-trigger:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Folded vertical trigger button */
+.slat-trigger {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 52px 12px 26px;
+  opacity: 1;
+  transition: opacity 0.32s ease;
+  cursor: pointer;
+  z-index: 4;
+}
+
+.slat-trigger:focus-visible {
+  outline: none;
+}
+
+.bamboo-slat.is-open .slat-trigger {
+  opacity: 0;
+  pointer-events: none;
+  cursor: default;
+}
+
+.slat-num {
+  font-size: 0.78rem;
+  color: var(--accent);
+  letter-spacing: 0.08em;
+}
+
+.slat-vert-title {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-size: 1.12rem;
+  letter-spacing: 0.16em;
+  color: var(--ink-primary);
+  font-weight: 500;
+  max-height: 210px;
+  overflow: hidden;
+}
+
+.slat-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--border-ui);
+}
+
+/* Unfurled open panel: LOCKED inner width so text NEVER reflows while unrolling */
+.slat-open {
+  width: var(--slat-open-w, 560px);
+  max-width: calc(100vw - 64px);
+  height: 100%;
+  flex-shrink: 0;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  clip-path: inset(0 100% 0 0);
+  transition:
+    clip-path 0.9s var(--ease-out-expo),
+    opacity 0.45s ease,
+    visibility 0s linear 0.9s;
+}
+
+.bamboo-slat.is-open .slat-open {
+  visibility: visible;
+  opacity: 1;
+  clip-path: inset(0 0 0 0);
+  pointer-events: auto;
+  transition:
+    clip-path 0.92s var(--ease-out-expo) 0.05s,
+    opacity 0.4s ease 0.08s,
+    visibility 0s linear 0s;
+}
+
+.slat-open-inner {
+  width: var(--slat-open-w, 560px);
+  max-width: calc(100vw - 64px);
+  height: 100%;
+  padding: 54px 34px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.slat-open-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.slat-badge {
+  font-size: 0.74rem;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bg-tinted);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-soft);
+}
+
+.slat-open-title {
+  font-size: 1.62rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--ink-primary);
+  margin-bottom: 14px;
+}
+
+.slat-open-desc {
+  font-size: 0.94rem;
+  line-height: 1.85;
+  color: var(--ink-muted);
+  max-width: 52ch;
+  margin-bottom: 24px;
+}
+
+.slat-open-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-inner);
+  font-size: 0.84rem;
+  color: var(--accent);
+}
+
+.slat-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--bamboo-tender);
+  color: var(--ink-primary);
+  font-weight: 500;
+  font-size: 0.82rem;
+  transition: transform 0.25s var(--ease-out-expo), background-color 0.25s ease;
+}
+
+.slat-link:hover {
+  transform: translateY(-1px);
+  background: #94BC8A;
+}
+
+.slat-wip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px dashed var(--border-ui);
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+}
+
+/* Lower-right wrapper reserved for Ticket #5 Bamboo Shoot Egg slot */
+.works-egg-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+  padding-right: 4px;
+}
+
+.works-egg-bar:empty {
+  display: none;
+}
+
+/* Mobile vertical accordion fallback (<= 820px) */
+@media (max-width: 820px) {
+  .bamboo-scroll-frame::before,
+  .bamboo-scroll-frame::after {
+    display: none;
+  }
+
+  .bamboo-slats {
+    flex-direction: column;
+    min-height: auto;
+  }
+
+  .bamboo-slat {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+    min-height: 64px;
+    padding: 0;
+  }
+
+  .bamboo-slat::before {
+    display: none;
+  }
+
+  .bamboo-slat.is-open {
+    flex: none;
+  }
+
+  .slat-trigger {
+    position: static;
+    width: 100%;
+    height: auto;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 16px;
+    padding: 18px 20px;
+    text-align: left;
+  }
+
+  .bamboo-slat.is-open .slat-trigger {
+    opacity: 1;
+    pointer-events: auto;
+    cursor: pointer;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border-inner);
+  }
+
+  .slat-vert-title {
+    writing-mode: horizontal-tb;
+    text-orientation: mixed;
+    letter-spacing: 0.04em;
+    font-size: 1.05rem;
+    max-height: none;
+  }
+
+  .slat-dot {
+    margin-left: auto;
+  }
+
+  .bamboo-slat.is-open .slat-dot {
+    background: var(--accent);
+  }
+
+  .slat-open {
+    display: none;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    visibility: visible;
+    opacity: 1;
+    clip-path: none;
+    pointer-events: auto;
+  }
+
+  .bamboo-slat.is-open .slat-open {
+    display: block;
+  }
+
+  .slat-open-inner {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    padding: 16px 20px 20px;
+  }
+
+  .slat-open-title {
+    font-size: 1.35rem;
+  }
+}
+
+/* ============================================================
+   ACCESSIBILITY: prefers-reduced-motion
+   Specificity >= every animated / stateful selector above
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  .bamboo-slat,
+  .bamboo-slat:hover:not(.is-open),
+  .bamboo-slat.is-open,
+  .bamboo-slat::after,
+  .bamboo-slat.is-open::after {
+    transition: none;
+  }
+
+  .slat-trigger,
+  .bamboo-slat.is-open .slat-trigger {
+    transition: none;
+  }
+
+  .slat-open,
+  .bamboo-slat.is-open .slat-open {
+    transition: none;
+  }
+
+  .bamboo-slat.is-open .slat-open {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+    visibility: visible;
+  }
+
+  .slat-link,
+  .slat-link:hover {
+    transition: none;
+    transform: none;
+  }
+}

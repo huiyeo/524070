@@ -1,0 +1,87 @@
+---
+import type { MarkdownHeading } from 'astro';
+
+export interface Props {
+  headings: MarkdownHeading[];
+}
+
+const { headings } = Astro.props;
+const tocHeadings = headings.filter((heading) => heading.depth === 2);
+---
+{
+  tocHeadings.length > 0 && (
+    <div class="toc-box">
+      <div class="toc-label font-mono">Bamboo Spine · 竹节目录</div>
+      <div class="toc-spine-wrap" id="toc-spine">
+        <div class="toc-track" aria-hidden="true"></div>
+        <div class="toc-fill" id="toc-fill" aria-hidden="true"></div>
+        <ul class="toc-list">
+          {tocHeadings.map((heading, idx) => (
+            <li class={idx === 0 ? 'toc-item active' : 'toc-item'} data-toc={heading.slug}>
+              <svg class="toc-leaf" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                <path d="M1 9 C5 4, 10 3, 13 5 C9 8, 5 9, 1 9 Z" fill="#3D6B44" />
+              </svg>
+              <a href={`#${heading.slug}`}>{heading.text}</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
+<script>
+  const topFill = document.getElementById('top-progress-fill');
+  const tocFill = document.getElementById('toc-fill');
+  const tocItems = Array.from(document.querySelectorAll<HTMLElement>('.toc-item'));
+  const headings = tocItems
+    .map((item) => {
+      const slug = item.getAttribute('data-toc');
+      return slug ? document.getElementById(slug) : null;
+    })
+    .filter((el): el is HTMLElement => el !== null);
+
+  let ticking = false;
+
+  function updateReadingProgress() {
+    ticking = false;
+    const docH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const pct = Math.min(1, Math.max(0, window.scrollY / docH));
+    if (topFill) {
+      topFill.style.transform = `scaleX(${pct.toFixed(3)})`;
+    }
+    if (tocFill) {
+      tocFill.style.transform = `scaleY(${Math.max(0.08, pct).toFixed(3)})`;
+    }
+
+    if (headings.length === 0) return;
+
+    let activeIdx = 0;
+    const triggerY = window.innerHeight * 0.34;
+    headings.forEach((heading, idx) => {
+      if (heading.getBoundingClientRect().top <= triggerY) {
+        activeIdx = idx;
+      }
+    });
+    if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4) {
+      activeIdx = headings.length - 1;
+    }
+
+    tocItems.forEach((item, idx) => {
+      item.classList.toggle('active', idx === activeIdx);
+    });
+  }
+
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(updateReadingProgress);
+      }
+    },
+    { passive: true }
+  );
+  window.addEventListener('resize', updateReadingProgress);
+  updateReadingProgress();
+</script>

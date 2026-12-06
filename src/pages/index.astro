@@ -2,9 +2,15 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import BambooHero from '../components/BambooHero.astro';
 import SteppingStones from '../components/SteppingStones.astro';
+import BambooSlats from '../components/BambooSlats.astro';
 import GroveFooter from '../components/GroveFooter.astro';
 import '../styles/home.css';
 import { site } from '../data/site';
+
+const navItems = [
+  { href: '#path', label: '步阶' },
+  { href: '#works', label: '竹简' },
+] as const;
 
 const homeJsonLd = {
   '@context': 'https://schema.org',
@@ -38,7 +44,7 @@ const homeJsonLd = {
 };
 ---
 <BaseLayout title={site.title} description={site.description} canonicalPath="/" jsonLd={homeJsonLd}>
-  <BambooHero />
+  <BambooHero navItems={navItems} />
 
   <div class="grove-body">
     <svg class="dappled-shadow ds-left js-dapple" data-speed="0.06" viewBox="0 0 340 460" fill="none" aria-hidden="true">
@@ -55,7 +61,7 @@ const homeJsonLd = {
     <main class="container">
       <SteppingStones />
 
-      <!-- SECTION: SLATS -->
+      <BambooSlats />
 
       <!-- SECTION: CULM -->
 

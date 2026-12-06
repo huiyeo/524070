@@ -1,0 +1,614 @@
+/* ============================================================
+   READING PAGES SHARED STYLES (文章页 & 项目页共用阅读布局)
+   ============================================================ */
+.reading-page .container {
+  max-width: 1080px;
+  padding: 0 32px;
+}
+
+@media (max-width: 680px) {
+  .reading-page .container {
+    padding: 0 18px;
+  }
+}
+
+/* ============================================================
+   TOP PROGRESS BAR & READING HEADER
+   ============================================================ */
+.top-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  background: transparent;
+  z-index: 100;
+  pointer-events: none;
+}
+
+.top-progress-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #7CA378, #3D6B44);
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
+}
+
+.reading-page .site-header {
+  position: static;
+  padding: 22px 0;
+  border-bottom: 1px solid rgba(61, 107, 68, 0.16);
+  margin-bottom: 36px;
+}
+
+.reading-page .nav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 0;
+  border-bottom: none;
+}
+
+.back-grove {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.88rem;
+  color: var(--ink-primary);
+  transition: color 0.25s ease;
+}
+
+.back-grove:hover {
+  color: var(--accent);
+}
+
+.back-arrow {
+  transition: transform 0.35s var(--ease-out-expo);
+}
+
+.back-grove:hover .back-arrow {
+  transform: translateX(-4px);
+}
+
+/* ============================================================
+   BAMBOO WINDOW HERO (斜出竹影轻量页头)
+   ============================================================ */
+.article-hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  padding: 48px 52px 42px;
+  margin-bottom: 44px;
+}
+
+@media (max-width: 680px) {
+  .article-hero {
+    padding: 32px 22px 28px;
+    margin-bottom: 32px;
+  }
+}
+
+.corner-branch {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  width: 240px;
+  height: 190px;
+  pointer-events: none;
+  opacity: 0.2;
+}
+
+@keyframes gentleBranchSway {
+  0%, 100% { transform: rotate(-1.6deg); }
+  50%      { transform: rotate(2.2deg); }
+}
+
+.branch-sway {
+  transform-origin: 220px 10px;
+  animation: gentleBranchSway 7.8s var(--ease-breeze) infinite;
+}
+
+.article-meta {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.78rem;
+  color: var(--accent);
+  margin-bottom: 18px;
+}
+
+.meta-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bg-tinted);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-soft);
+}
+
+.article-title {
+  position: relative;
+  z-index: 2;
+  font-size: clamp(1.85rem, 4vw, 2.7rem);
+  font-weight: 500;
+  line-height: 1.32;
+  color: var(--ink-primary);
+  max-width: 24ch;
+  margin-bottom: 16px;
+}
+
+.article-subtitle {
+  position: relative;
+  z-index: 2;
+  font-size: 1.02rem;
+  line-height: 1.82;
+  color: var(--ink-muted);
+  max-width: 56ch;
+}
+
+/* ============================================================
+   READING GRID & PROSE (黄金阅读栏 + 正文排版)
+   ============================================================ */
+.reading-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 236px;
+  gap: 48px;
+  align-items: start;
+  margin-bottom: 72px;
+}
+
+@media (max-width: 920px) {
+  .reading-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+}
+
+.prose-sheet {
+  min-width: 0;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  padding: 46px 52px 54px;
+}
+
+@media (max-width: 680px) {
+  .prose-sheet {
+    padding: 28px 20px 36px;
+  }
+}
+
+.prose {
+  min-width: 0;
+  max-width: 65ch;
+  font-size: 1.03rem;
+  line-height: 1.94;
+  color: var(--ink-primary);
+}
+
+.prose h2 {
+  font-size: 1.42rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink-primary);
+  margin: 44px 0 16px;
+  scroll-margin-top: 32px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.prose h2:first-child {
+  margin-top: 0;
+}
+
+.prose h2::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+
+.prose h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink-primary);
+  margin: 28px 0 12px;
+}
+
+.prose p {
+  margin-bottom: 20px;
+  color: #243828;
+}
+
+.prose p:last-child {
+  margin-bottom: 0;
+}
+
+.prose strong {
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+.prose ul,
+.prose ol {
+  margin: 0 0 22px 1.35em;
+  color: #243828;
+}
+
+.prose li {
+  margin-bottom: 10px;
+}
+
+.prose li:last-child {
+  margin-bottom: 0;
+}
+
+.prose code {
+  font-family: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+  font-size: 0.88em;
+  background: var(--bg-tinted);
+  color: var(--ink-primary);
+  padding: 0.12em 0.42em;
+  border-radius: 4px;
+}
+
+.prose a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: rgba(61, 107, 68, 0.4);
+  text-underline-offset: 4px;
+  transition: text-decoration-color 0.2s ease;
+}
+
+.prose a:hover {
+  text-decoration-color: var(--accent);
+}
+
+.prose blockquote {
+  margin: 28px 0;
+  padding: 18px 22px;
+  background: var(--bg-tinted);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 10px 10px 0;
+  color: var(--ink-primary);
+  font-size: 0.98rem;
+  line-height: 1.85;
+}
+
+.prose blockquote p {
+  color: var(--ink-primary);
+  margin-bottom: 10px;
+}
+
+.prose blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+.prose hr,
+.bamboo-divider {
+  position: relative;
+  border: none;
+  height: 1px;
+  background: var(--border-soft);
+  margin: 40px 0;
+  overflow: visible;
+}
+
+.prose hr::after,
+.bamboo-divider::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -3.5px;
+  transform: translateX(-50%);
+  width: 12px;
+  height: 8px;
+  background: var(--bg-panel);
+  border-left: 1.5px solid var(--accent);
+  border-right: 1.5px solid var(--accent);
+}
+
+/* ============================================================
+   CODE BLOCKS (浅竹底 + 语言标签 + 复制按钮)
+   ============================================================ */
+.code-block {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  margin: 26px 0;
+  background: var(--bg-code);
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.code-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border-soft);
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.code-lang {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.copy-btn {
+  padding: 2px 9px;
+  border-radius: 4px;
+  border: 1px solid var(--border-soft);
+  background: var(--bg-panel);
+  color: var(--ink-primary);
+  font-size: 0.72rem;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.copy-btn:hover {
+  border-color: var(--accent);
+}
+
+.copy-btn[data-copied="true"] {
+  background: var(--bamboo-tender);
+  border-color: var(--accent);
+}
+
+.code-block pre {
+  margin: 0;
+  padding: 16px 18px;
+  overflow-x: auto;
+  font-size: 0.85rem;
+  line-height: 1.7;
+  background-color: transparent !important;
+  font-family: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+}
+
+.code-block pre code {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  font-size: inherit;
+}
+
+/* ============================================================
+   RIGHT RAIL: 竹节脊线目录 (Bamboo Spine TOC)
+   ============================================================ */
+.side-rail {
+  position: sticky;
+  top: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+@media (max-width: 920px) {
+  .side-rail {
+    display: none;
+  }
+}
+
+.toc-box {
+  padding: 18px 18px 20px;
+  background: rgba(247, 249, 244, 0.72);
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+}
+
+.toc-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 500;
+  margin-bottom: 16px;
+}
+
+.toc-spine-wrap {
+  position: relative;
+  padding-left: 22px;
+}
+
+.toc-track {
+  position: absolute;
+  left: 5px;
+  top: 6px;
+  bottom: 6px;
+  width: 2.5px;
+  border-radius: 2px;
+  background: rgba(138, 166, 132, 0.28);
+}
+
+.toc-fill {
+  position: absolute;
+  left: 5px;
+  top: 6px;
+  bottom: 6px;
+  width: 2.5px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform-origin: top center;
+  transform: scaleY(0.1);
+  transition: transform 0.15s linear;
+}
+
+.toc-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.toc-item {
+  position: relative;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  transition: color 0.25s ease;
+}
+
+.toc-item a:hover {
+  color: var(--ink-primary);
+}
+
+.toc-item.active {
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+.toc-item::before {
+  content: "";
+  position: absolute;
+  left: -21px;
+  top: 5px;
+  width: 10px;
+  height: 5px;
+  background: var(--bg-panel);
+  border-top: 1.5px solid var(--border-ui);
+  border-bottom: 1.5px solid var(--border-ui);
+  border-radius: 1px;
+  transition: border-color 0.3s ease, background-color 0.3s ease;
+}
+
+.toc-item.active::before {
+  border-color: var(--accent);
+  background: var(--bamboo-tender);
+}
+
+.toc-leaf {
+  position: absolute;
+  left: -12px;
+  top: 0;
+  width: 12px;
+  height: 12px;
+  opacity: 0;
+  transform: scale(0);
+  transform-origin: left center;
+  transition: opacity 0.3s ease, transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.toc-item.active .toc-leaf {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* ============================================================
+   PAGER & READING FOOTER
+   ============================================================ */
+.pager-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-bottom: 52px;
+}
+
+@media (max-width: 640px) {
+  .pager-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pager-card {
+  min-width: 0;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  padding: 20px 24px;
+  transition: border-color 0.3s ease, transform 0.35s var(--ease-out-expo);
+}
+
+.pager-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.pager-card.next {
+  text-align: right;
+}
+
+.pager-dir {
+  font-size: 0.74rem;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.pager-title {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--ink-primary);
+}
+
+.reading-page .grove-footer {
+  border-top: 1px solid var(--border-soft);
+  padding: 36px 0 56px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+}
+
+/* ============================================================
+   ACCESSIBILITY: prefers-reduced-motion
+   Specificity >= every animated / stateful selector above
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  .branch-sway {
+    animation: none;
+    transform: none;
+  }
+
+  .top-progress-fill {
+    transition: none;
+  }
+
+  .back-arrow,
+  .back-grove:hover .back-arrow {
+    transition: none;
+    transform: none;
+  }
+
+  .prose a {
+    transition: none;
+  }
+
+  .copy-btn {
+    transition: none;
+  }
+
+  .toc-fill,
+  .toc-item,
+  .toc-item::before,
+  .toc-leaf,
+  .toc-item.active .toc-leaf {
+    transition: none;
+  }
+
+  .pager-card,
+  .pager-card:hover {
+    transition: none;
+    transform: none;
+  }
+}

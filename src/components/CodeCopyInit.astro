@@ -1,0 +1,55 @@
+<script>
+  const timers = new WeakMap<HTMLButtonElement, number>();
+
+  async function copyText(text: string): Promise<boolean> {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        // Fall back to execCommand below in restricted browser contexts.
+      }
+    }
+
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    area.remove();
+    return ok;
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.copy-btn[data-copy-code]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const block = btn.closest('.code-block');
+      const codeEl = block?.querySelector('pre code') ?? block?.querySelector('pre');
+      const rawText = codeEl?.textContent ?? '';
+
+      await copyText(rawText);
+
+      const prevTimer = timers.get(btn);
+      if (prevTimer !== undefined) {
+        window.clearTimeout(prevTimer);
+      }
+
+      btn.textContent = '已复制';
+      btn.setAttribute('data-copied', 'true');
+
+      const nextTimer = window.setTimeout(() => {
+        btn.textContent = '复制';
+        btn.removeAttribute('data-copied');
+        timers.delete(btn);
+      }, 1500);
+      timers.set(btn, nextTimer);
+    });
+  });
+</script>

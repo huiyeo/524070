@@ -1,5 +1,6 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
+import rehypeBambooCodeblock from './src/plugins/rehype-bamboo-codeblock.mjs';
 
 export default defineConfig({
   site: 'https://524070.xyz',
@@ -14,5 +15,6 @@ export default defineConfig({
     shikiConfig: {
       theme: 'vitesse-light',
     },
+    rehypePlugins: [rehypeBambooCodeblock],
   },
 });
