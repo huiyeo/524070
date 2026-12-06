@@ -1,0 +1,90 @@
+---
+import { getCollection } from 'astro:content';
+
+const articles = (await getCollection('articles')).sort((a, b) => a.data.order - b.data.order);
+const CN_NUMS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+---
+<section id="notes" class="culm-section">
+  <div class="culm-sticky">
+    <div class="section-kicker font-mono">03 · 拔节</div>
+    <h2 class="section-heading font-serif">随笔</h2>
+  </div>
+
+  <div class="culm-timeline" id="culm-timeline">
+    <div class="culm-track" aria-hidden="true"></div>
+    <div class="culm-fill" id="culm-fill" aria-hidden="true"></div>
+
+    {
+      articles.map((entry, idx) => (
+        <article class="culm-node-item">
+          <span class="node-joint" aria-hidden="true" />
+          <svg class="node-leaf-svg" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <path class="node-leaf-1" d="M2 22 C11 10, 23 6, 35 10 C25 16, 14 20, 2 22 Z" fill="#3D6B44" />
+            <path class="node-leaf-2" d="M2 23 C12 22, 22 25, 31 32 C20 30, 11 27, 2 23 Z" fill="#7CA378" />
+          </svg>
+          <a href={`/articles/${entry.id}/`} class="culm-node-link">
+            <div class="node-meta font-mono">
+              <span>{`第${CN_NUMS[idx] ?? String(idx + 1)}节 · ${entry.data.date.replaceAll('-', '.')}`}</span>
+              <span>{entry.data.category}</span>
+            </div>
+            <h3 class="node-title font-serif">{entry.data.title}</h3>
+            <p class="node-desc">{entry.data.summary}</p>
+          </a>
+        </article>
+      ))
+    }
+  </div>
+</section>
+
+<script>
+  const culmTimeline = document.getElementById('culm-timeline');
+  const culmFill = document.getElementById('culm-fill');
+  const culmNodes = document.querySelectorAll<HTMLElement>('#culm-timeline .culm-node-item');
+  const reduceMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let culmTicking = false;
+
+  function updateCulm() {
+    culmTicking = false;
+    if (!culmTimeline || !culmFill) return;
+
+    const prefersReduced = reduceMotionQuery?.matches ?? false;
+    if (prefersReduced) {
+      culmFill.style.transform = 'scaleY(1)';
+      culmNodes.forEach((node) => {
+        node.classList.add('sprouted', 'visible', 'lit');
+      });
+      return;
+    }
+
+    const rect = culmTimeline.getBoundingClientRect();
+    const vh = window.innerHeight;
+    const trackHeight = Math.max(1, rect.height - 20);
+    const rawTip = vh * 0.68 - (rect.top + 10);
+    const clampedTip = Math.min(trackHeight, Math.max(0, rawTip));
+    const progress = clampedTip / trackHeight;
+    culmFill.style.transform = `scaleY(${progress.toFixed(3)})`;
+
+    culmNodes.forEach((node) => {
+      const jointOffset = node.offsetTop + 28;
+      const reached = clampedTip >= jointOffset;
+      node.classList.toggle('sprouted', reached);
+      node.classList.toggle('visible', reached);
+      node.classList.toggle('lit', reached);
+    });
+  }
+
+  if (culmTimeline && culmFill) {
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!culmTicking) {
+          culmTicking = true;
+          requestAnimationFrame(updateCulm);
+        }
+      },
+      { passive: true }
+    );
+    window.addEventListener('resize', updateCulm);
+    updateCulm();
+  }
+</script>

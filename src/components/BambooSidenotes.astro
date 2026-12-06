@@ -1,0 +1,64 @@
+---
+export interface SidenoteItem {
+  num: number;
+  html: string;
+}
+
+export interface Props {
+  sidenotes: readonly SidenoteItem[];
+}
+
+const { sidenotes } = Astro.props;
+---
+{
+  sidenotes.length > 0 && (
+    <div class="sidenotes-box" aria-label="竹叶边注">
+      <div class="toc-label font-mono sidenotes-title">Sidenotes · 竹叶边注</div>
+      {sidenotes.map((sn) => (
+        <div class="sn-card" data-sn-rail={String(sn.num)}>
+          <span class="sn-card-num font-mono">[{sn.num}]</span>
+          <span class="sn-card-body" set:html={sn.html} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+<script>
+  const refs = document.querySelectorAll<HTMLButtonElement>('.sn-ref');
+  const narrowQuery = window.matchMedia?.('(max-width: 980px)');
+
+  refs.forEach((ref) => {
+    const num = ref.getAttribute('data-sn');
+    if (!num) return;
+
+    const railCard = document.querySelector<HTMLElement>(`[data-sn-rail="${num}"]`);
+    const controlsId = ref.getAttribute('aria-controls');
+    const inlineNote =
+      (controlsId ? document.getElementById(controlsId) : null) ??
+      document.querySelector<HTMLElement>(`[data-sn-inline="${num}"]`);
+
+    const highlightRail = (on: boolean) => {
+      if (railCard) {
+        railCard.classList.toggle('highlight', on);
+      }
+    };
+
+    ref.addEventListener('mouseenter', () => highlightRail(true));
+    ref.addEventListener('mouseleave', () => highlightRail(false));
+    ref.addEventListener('focus', () => highlightRail(true));
+    ref.addEventListener('blur', () => highlightRail(false));
+
+    ref.addEventListener('click', () => {
+      const isNarrow = narrowQuery ? narrowQuery.matches : window.innerWidth <= 980;
+      if (isNarrow && inlineNote) {
+        const nextOpen = !inlineNote.classList.contains('open');
+        inlineNote.classList.toggle('open', nextOpen);
+        ref.classList.toggle('active', nextOpen);
+        ref.setAttribute('aria-expanded', String(nextOpen));
+      } else if (railCard) {
+        railCard.classList.toggle('highlight');
+      }
+    });
+  });
+</script>

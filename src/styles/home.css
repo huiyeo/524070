@@ -301,7 +301,7 @@
 .grove-body {
   position: relative;
   padding-top: 72px;
-  overflow: hidden;
+  overflow: clip;
 }
 
 .dappled-shadow {
