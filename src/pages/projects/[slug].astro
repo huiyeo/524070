@@ -61,14 +61,13 @@ const projectJsonLd = {
   description={project.data.summary}
   canonicalPath={canonicalPath}
   jsonLd={projectJsonLd}
-  bodyClass="reading-page"
 >
   <div class="top-progress" aria-hidden="true">
     <div class="top-progress-fill" id="top-progress-fill"></div>
   </div>
 
   <header class="site-header">
-    <div class="container">
+    <div class="container reading-container">
       <div class="nav-bar">
         <a href="/" class="back-grove font-mono">
           <span class="back-arrow" aria-hidden="true">←</span>
@@ -78,7 +77,7 @@ const projectJsonLd = {
     </div>
   </header>
 
-  <main class="container">
+  <main class="container reading-container">
     <section class="article-hero">
       <svg class="corner-branch" viewBox="0 0 240 190" fill="none" aria-hidden="true">
         <g class="branch-sway">

@@ -187,17 +187,18 @@ class TestAstroHomeBuildSeam(unittest.TestCase):
         for topic in ("Vibe Coding", "架构思维", "极简自托管"):
             self.assertIn(topic, home_html)
 
-        # Mounted BambooSlats from Ticket #4 and extension slot marker for Ticket #3
+        # Both BambooSlats (Ticket #4) and GrowingCulm (Ticket #3) mounted cleanly
         self.assertNotIn("<!-- SECTION: SLATS -->", home_html)
+        self.assertNotIn("<!-- SECTION: CULM -->", home_html)
         self.assertIn('id="works"', home_html)
-        self.assertIn("<!-- SECTION: CULM -->", home_html)
+        self.assertIn('id="notes"', home_html)
 
-        # Footer: bamboo emblem, time note, real GitHub link, no Email/RSS placeholders
+        # Footer: bamboo emblem, time note, real GitHub and RSS links, no Email placeholder
         self.assertIn("© 2026 huiyeo · 524070.xyz", home_html)
         self.assertIn('id="grove-time-note"', home_html)
         self.assertIn('href="https://github.com/huiyeo"', home_html)
+        self.assertIn('href="/rss.xml"', home_html)
         self.assertNotRegex(home_html, r">Email<")
-        self.assertNotRegex(home_html, r">RSS<")
 
         # Exhaustive banned prototype UI / copy check across HTML & bundled JS/CSS
         all_home_assets = [home_html] + [

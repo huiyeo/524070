@@ -1,12 +1,16 @@
 ---
-import type { MarkdownHeading } from 'astro';
+export interface TocHeading {
+  depth: number;
+  slug: string;
+  text: string;
+}
 
 export interface Props {
-  headings: MarkdownHeading[];
+  headings: readonly TocHeading[];
 }
 
 const { headings } = Astro.props;
-const tocHeadings = headings.filter((heading) => heading.depth === 2);
+const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
 ---
 {
   tocHeadings.length > 0 && (
@@ -16,12 +20,12 @@ const tocHeadings = headings.filter((heading) => heading.depth === 2);
         <div class="toc-track" aria-hidden="true"></div>
         <div class="toc-fill" id="toc-fill" aria-hidden="true"></div>
         <ul class="toc-list">
-          {tocHeadings.map((heading, idx) => (
-            <li class={idx === 0 ? 'toc-item active' : 'toc-item'} data-toc={heading.slug}>
+          {tocHeadings.map((h, idx) => (
+            <li class:list={['toc-item', { active: idx === 0, 'toc-sub': h.depth === 3 }]} data-toc={h.slug}>
               <svg class="toc-leaf" viewBox="0 0 14 14" fill="none" aria-hidden="true">
                 <path d="M1 9 C5 4, 10 3, 13 5 C9 8, 5 9, 1 9 Z" fill="#3D6B44" />
               </svg>
-              <a href={`#${heading.slug}`}>{heading.text}</a>
+              <a href={`#${h.slug}`}>{h.text}</a>
             </li>
           ))}
         </ul>
@@ -33,11 +37,11 @@ const tocHeadings = headings.filter((heading) => heading.depth === 2);
 <script>
   const topFill = document.getElementById('top-progress-fill');
   const tocFill = document.getElementById('toc-fill');
-  const tocItems = Array.from(document.querySelectorAll<HTMLElement>('.toc-item'));
+  const tocItems = Array.from(document.querySelectorAll<HTMLLIElement>('.toc-item'));
   const headings = tocItems
     .map((item) => {
-      const slug = item.getAttribute('data-toc');
-      return slug ? document.getElementById(slug) : null;
+      const id = item.getAttribute('data-toc');
+      return id ? document.getElementById(id) : null;
     })
     .filter((el): el is HTMLElement => el !== null);
 
@@ -58,12 +62,13 @@ const tocHeadings = headings.filter((heading) => heading.depth === 2);
 
     let activeIdx = 0;
     const triggerY = window.innerHeight * 0.34;
-    headings.forEach((heading, idx) => {
-      if (heading.getBoundingClientRect().top <= triggerY) {
+    headings.forEach((h, idx) => {
+      if (h.getBoundingClientRect().top <= triggerY) {
         activeIdx = idx;
       }
     });
-    if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4) {
+
+    if (window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 24) {
       activeIdx = headings.length - 1;
     }
 
@@ -71,6 +76,21 @@ const tocHeadings = headings.filter((heading) => heading.depth === 2);
       item.classList.toggle('active', idx === activeIdx);
     });
   }
+
+  const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  tocItems.forEach((item) => {
+    const link = item.querySelector('a');
+    if (!link) return;
+    link.addEventListener('click', (e) => {
+      const id = item.getAttribute('data-toc');
+      const target = id ? document.getElementById(id) : null;
+      if (!target) return;
+      e.preventDefault();
+      target.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
+      history.replaceState(null, '', `#${id}`);
+      requestAnimationFrame(updateReadingProgress);
+    });
+  });
 
   window.addEventListener(
     'scroll',

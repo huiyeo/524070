@@ -1,20 +1,10 @@
 /* ============================================================
-   READING PAGES SHARED STYLES (文章页 & 项目页共用阅读布局)
+   READING PAGES: TOP BAR, BAMBOO HERO, TOC, SIDENOTES, CODE BLOCKS, PAGER
    ============================================================ */
-.reading-page .container {
+.reading-container {
   max-width: 1080px;
-  padding: 0 32px;
 }
 
-@media (max-width: 680px) {
-  .reading-page .container {
-    padding: 0 18px;
-  }
-}
-
-/* ============================================================
-   TOP PROGRESS BAR & READING HEADER
-   ============================================================ */
 .top-progress {
   position: fixed;
   top: 0;
@@ -33,23 +23,21 @@
   transform-origin: left center;
   transform: scaleX(0);
   will-change: transform;
+  transition: transform 0.12s linear;
 }
 
-.reading-page .site-header {
-  position: static;
+.site-header {
   padding: 22px 0;
   border-bottom: 1px solid rgba(61, 107, 68, 0.16);
   margin-bottom: 36px;
 }
 
-.reading-page .nav-bar {
+.nav-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  padding: 0;
-  border-bottom: none;
 }
 
 .back-grove {
@@ -74,7 +62,7 @@
 }
 
 /* ============================================================
-   BAMBOO WINDOW HERO (斜出竹影轻量页头)
+   ARTICLE HERO (斜出竹影轻量页头)
    ============================================================ */
 .article-hero {
   position: relative;
@@ -154,7 +142,7 @@
 }
 
 /* ============================================================
-   READING GRID & PROSE (黄金阅读栏 + 正文排版)
+   MAIN READING GRID (黄金阅读栏 + 竹节目录 & 竹叶边注)
    ============================================================ */
 .reading-grid {
   display: grid;
@@ -164,7 +152,7 @@
   margin-bottom: 72px;
 }
 
-@media (max-width: 920px) {
+@media (max-width: 980px) {
   .reading-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 32px;
@@ -187,6 +175,7 @@
 
 .prose {
   min-width: 0;
+  width: 100%;
   max-width: 65ch;
   font-size: 1.03rem;
   line-height: 1.94;
@@ -201,7 +190,7 @@
   margin: 44px 0 16px;
   scroll-margin-top: 32px;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
 }
 
@@ -209,22 +198,23 @@
   margin-top: 0;
 }
 
-.prose h2::before {
-  content: "";
+.h2-node {
   display: inline-block;
   width: 6px;
   height: 18px;
+  margin-top: 0.28em;
   border-radius: 2px;
   background: var(--accent);
   flex-shrink: 0;
 }
 
 .prose h3 {
-  font-size: 1.15rem;
+  font-size: 1.18rem;
   font-weight: 600;
   line-height: 1.45;
   color: var(--ink-primary);
-  margin: 28px 0 12px;
+  margin: 30px 0 12px;
+  scroll-margin-top: 32px;
 }
 
 .prose p {
@@ -236,32 +226,28 @@
   margin-bottom: 0;
 }
 
-.prose strong {
-  color: var(--ink-primary);
-  font-weight: 600;
-}
-
 .prose ul,
 .prose ol {
-  margin: 0 0 22px 1.35em;
+  margin: 0 0 22px;
+  padding-left: 1.55em;
   color: #243828;
 }
 
-.prose li {
-  margin-bottom: 10px;
+.prose ul {
+  list-style: disc;
 }
 
-.prose li:last-child {
-  margin-bottom: 0;
+.prose ol {
+  list-style: decimal;
 }
 
-.prose code {
-  font-family: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
-  font-size: 0.88em;
-  background: var(--bg-tinted);
+.prose li + li {
+  margin-top: 8px;
+}
+
+.prose strong {
   color: var(--ink-primary);
-  padding: 0.12em 0.42em;
-  border-radius: 4px;
+  font-weight: 600;
 }
 
 .prose a {
@@ -276,6 +262,70 @@
   text-decoration-color: var(--accent);
 }
 
+.prose :not(pre) > code {
+  font-family: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+  font-size: 0.87em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--bg-tinted);
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+
+/* Inline bamboo-leaf sidenote reference + mobile inline expansion */
+.sn-ref {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  margin: 0 2px;
+  font-size: 0.72rem;
+  line-height: 1;
+  border-radius: 999px;
+  background: var(--bg-tinted);
+  color: var(--accent);
+  border: 1px solid var(--border-soft);
+  vertical-align: super;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.sn-ref:hover,
+.sn-ref:focus-visible,
+.sn-ref.active {
+  background: var(--bamboo-tender);
+  color: var(--ink-primary);
+  border-color: var(--accent);
+}
+
+.sn-inline {
+  display: none;
+  margin: 10px 0 6px;
+  padding: 12px 16px;
+  background: var(--bg-tinted);
+  border-left: 2px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  font-size: 0.88rem;
+  line-height: 1.75;
+  color: var(--ink-muted);
+  transition: opacity 0.2s ease;
+}
+
+.sn-inline-num {
+  color: var(--accent);
+  font-weight: 500;
+  margin-right: 6px;
+}
+
+@media (max-width: 980px) {
+  .sn-inline.open {
+    display: block;
+  }
+}
+
+/* Bamboo Blockquote */
 .prose blockquote {
   margin: 28px 0;
   padding: 18px 22px;
@@ -287,45 +337,13 @@
   line-height: 1.85;
 }
 
-.prose blockquote p {
-  color: var(--ink-primary);
-  margin-bottom: 10px;
-}
-
 .prose blockquote p:last-child {
   margin-bottom: 0;
 }
 
-.prose hr,
-.bamboo-divider {
-  position: relative;
-  border: none;
-  height: 1px;
-  background: var(--border-soft);
-  margin: 40px 0;
-  overflow: visible;
-}
-
-.prose hr::after,
-.bamboo-divider::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: -3.5px;
-  transform: translateX(-50%);
-  width: 12px;
-  height: 8px;
-  background: var(--bg-panel);
-  border-left: 1.5px solid var(--accent);
-  border-right: 1.5px solid var(--accent);
-}
-
-/* ============================================================
-   CODE BLOCKS (浅竹底 + 语言标签 + 复制按钮)
-   ============================================================ */
+/* Code Block with Language Tag + Copy Button */
 .code-block {
   position: relative;
-  min-width: 0;
   max-width: 100%;
   margin: 26px 0;
   background: var(--bg-code);
@@ -345,8 +363,7 @@
 }
 
 .code-lang {
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .copy-btn {
@@ -363,30 +380,48 @@
   border-color: var(--accent);
 }
 
-.copy-btn[data-copied="true"] {
-  background: var(--bamboo-tender);
+.copy-btn.copied {
   border-color: var(--accent);
+  background: var(--bamboo-tender);
+  color: var(--ink-primary);
 }
 
 .code-block pre {
+  background-color: var(--bg-code) !important;
   margin: 0;
   padding: 16px 18px;
   overflow-x: auto;
+  font-family: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
   font-size: 0.85rem;
   line-height: 1.7;
-  background-color: transparent !important;
-  font-family: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+  color: var(--ink-primary);
 }
 
-.code-block pre code {
-  background: transparent;
-  padding: 0;
-  border-radius: 0;
-  font-size: inherit;
+/* Bamboo-node horizontal divider */
+.prose hr {
+  position: relative;
+  border: none;
+  height: 1px;
+  background: var(--border-soft);
+  margin: 40px 0;
+  overflow: visible;
+}
+
+.prose hr::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -3.5px;
+  transform: translateX(-50%);
+  width: 12px;
+  height: 8px;
+  background: var(--bg-panel);
+  border-left: 1.5px solid var(--accent);
+  border-right: 1.5px solid var(--accent);
 }
 
 /* ============================================================
-   RIGHT RAIL: 竹节脊线目录 (Bamboo Spine TOC)
+   RIGHT RAIL: 竹节脊线目录 (Bamboo Spine TOC) + 竹叶边注
    ============================================================ */
 .side-rail {
   position: sticky;
@@ -396,7 +431,7 @@
   gap: 28px;
 }
 
-@media (max-width: 920px) {
+@media (max-width: 980px) {
   .side-rail {
     display: none;
   }
@@ -461,6 +496,11 @@
   transition: color 0.25s ease;
 }
 
+.toc-item.toc-sub {
+  padding-left: 10px;
+  font-size: 0.8rem;
+}
+
 .toc-item a:hover {
   color: var(--ink-primary);
 }
@@ -506,8 +546,53 @@
   transform: scale(1);
 }
 
+/* Desktop Margin Sidenotes */
+.sidenotes-box {
+  padding: 16px 18px;
+  background: rgba(247, 249, 244, 0.55);
+  border: 1px dashed var(--border-soft);
+  border-radius: 12px;
+}
+
+.sidenotes-title {
+  margin-bottom: 8px;
+}
+
+.sn-card {
+  font-size: 0.8rem;
+  line-height: 1.7;
+  color: var(--ink-muted);
+  padding: 8px 6px;
+  margin: 0 -6px;
+  border-bottom: 1px solid var(--border-inner);
+  border-radius: 6px;
+  transition: color 0.25s ease, background-color 0.25s ease;
+}
+
+.sn-card:last-child {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+
+.sn-card.highlight {
+  color: var(--ink-primary);
+  background: var(--bg-tinted);
+  font-weight: 500;
+}
+
+.sn-card-num {
+  color: var(--accent);
+  margin-right: 6px;
+  font-weight: 500;
+}
+
+.sn-card-body code {
+  font-family: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+  font-size: 0.88em;
+}
+
 /* ============================================================
-   PAGER & READING FOOTER
+   ARTICLE FOOTER: 上下篇翻页 + 青竹双叶落款
    ============================================================ */
 .pager-grid {
   display: grid;
@@ -518,12 +603,12 @@
 
 @media (max-width: 640px) {
   .pager-grid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: 1fr;
   }
 }
 
 .pager-card {
-  min-width: 0;
+  display: block;
   background: var(--bg-panel);
   border: 1px solid var(--border-soft);
   border-radius: 12px;
@@ -538,6 +623,13 @@
 
 .pager-card.next {
   text-align: right;
+  grid-column: 2;
+}
+
+@media (max-width: 640px) {
+  .pager-card.next {
+    grid-column: 1;
+  }
 }
 
 .pager-dir {
@@ -552,7 +644,7 @@
   color: var(--ink-primary);
 }
 
-.reading-page .grove-footer {
+.grove-footer {
   border-top: 1px solid var(--border-soft);
   padding: 36px 0 56px;
   display: flex;
@@ -572,12 +664,11 @@
 
 /* ============================================================
    ACCESSIBILITY: prefers-reduced-motion
-   Specificity >= every animated / stateful selector above
+   Selector specificity >= every animated / stateful selector above
    ============================================================ */
 @media (prefers-reduced-motion: reduce) {
   .branch-sway {
     animation: none;
-    transform: none;
   }
 
   .top-progress-fill {
@@ -594,15 +685,33 @@
     transition: none;
   }
 
-  .copy-btn {
+  .sn-ref,
+  .sn-ref:hover,
+  .sn-ref:focus-visible,
+  .sn-ref.active {
     transition: none;
   }
 
-  .toc-fill,
+  .sn-inline,
+  .sn-inline.open {
+    transition: none;
+  }
+
+  .toc-fill {
+    transition: none;
+  }
+
   .toc-item,
   .toc-item::before,
   .toc-leaf,
+  .toc-item.active,
+  .toc-item.active::before,
   .toc-item.active .toc-leaf {
+    transition: none;
+  }
+
+  .sn-card,
+  .sn-card.highlight {
     transition: none;
   }
 
@@ -610,5 +719,11 @@
   .pager-card:hover {
     transition: none;
     transform: none;
+  }
+
+  .copy-btn,
+  .copy-btn:hover,
+  .copy-btn.copied {
+    transition: none;
   }
 }

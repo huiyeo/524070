@@ -80,13 +80,14 @@ class TestAstroProjectsBuildSeam(unittest.TestCase):
             for spec_label in ("时间", "定位", "技术栈", "状态"):
                 self.assertIn(spec_label, html)
 
-            # Bamboo Spine TOC populated from h2 headings + custom bamboo codeblock wrapper
+            # Bamboo Spine TOC populated from h2 headings + bamboo joint node + codeblock wrapper
             self.assertIn('id="toc-spine"', html)
             self.assertIn('id="toc-fill"', html)
-            toc_items = re.findall(r'class="toc-item(?:\s+active)?"\s+data-toc="([^"]+)"', html)
+            toc_items = re.findall(r'<li[^>]*class="[^"]*\btoc-item\b[^"]*"[^>]*data-toc="([^"]+)"', html)
             self.assertGreaterEqual(len(toc_items), 3, f"Expected >= 3 TOC headings in {slug}")
             for heading_id in toc_items:
                 self.assertRegex(html, rf'<h2[^>]*\bid="{re.escape(heading_id)}"')
+            self.assertIn('class="h2-node"', html)
 
             self.assertIn('class="code-block"', html)
             self.assertIn('class="code-head', html)
@@ -114,11 +115,11 @@ class TestAstroProjectsBuildSeam(unittest.TestCase):
     def test_homepage_bamboo_slats_three_items_accessibility_and_zero_broken_links(self) -> None:
         home_html = (self.dist_dir / "index.html").read_text(encoding="utf-8")
 
-        # Minimal non-tutorial heading + works section + corner egg wrapper
+        # Minimal non-tutorial heading + works section + empty corner egg wrapper
         self.assertIn('id="works"', home_html)
         self.assertIn("02 · 竹简", home_html)
         self.assertRegex(home_html, r"<h2[^>]*>作品</h2>")
-        self.assertIn('class="works-egg-bar"', home_html)
+        self.assertIn('<div class="works-egg-bar"></div>', home_html)
         self.assertIn('href="#works"', home_html)
 
         # Exactly 3 bamboo slats, first open by default, clean trigger button without nested <a>
@@ -398,21 +399,22 @@ class TestAstroProjectsBrowserSeam(unittest.TestCase):
             progress_transform = page.locator("#top-progress-fill").evaluate("el => el.style.transform")
             self.assertIn("scaleX(1", progress_transform)
 
-            # Code block copy interaction
+            # Code block copy interaction (shared CodeCopyInit)
             first_block = page.locator(".code-block").first
             expected_code = first_block.locator("pre").inner_text()
             copy_btn = first_block.locator(".copy-btn[data-copy-code]")
+            copy_btn.scroll_into_view_if_needed()
             copy_btn.click()
             page.wait_for_function(
-                "() => document.querySelector('.copy-btn[data-copy-code]')?.textContent === '已复制'",
+                "() => document.querySelector('.copy-btn[data-copy-code]')?.classList.contains('copied')",
                 timeout=3000,
             )
-            self.assertEqual(copy_btn.get_attribute("data-copied"), "true")
+            self.assertEqual(copy_btn.inner_text().strip(), "已复制 ✓")
             copied_text = page.evaluate("async () => await navigator.clipboard.readText()")
             self.assertEqual(copied_text.strip(), expected_code.strip())
 
             page.wait_for_function(
-                "() => document.querySelector('.copy-btn[data-copy-code]')?.textContent === '复制'",
+                "() => document.querySelector('.copy-btn[data-copy-code]')?.textContent?.trim() === '复制'",
                 timeout=4000,
             )
 

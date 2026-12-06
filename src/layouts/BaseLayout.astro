@@ -46,6 +46,7 @@ const jsonLdText = jsonLd ? JSON.stringify(jsonLd).replace(/<\//g, '<\\/') : nul
     <meta name="robots" content={robotsContent} />
     <link rel="canonical" href={canonicalUrl} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    {site.rssUrl && <link rel="alternate" type="application/rss+xml" title={site.title} href={site.rssUrl} />}
 
     <meta property="og:type" content={ogType} />
     <meta property="og:title" content={title} />
