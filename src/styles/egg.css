@@ -1,0 +1,177 @@
+/* ============================================================
+   WORKS CORNER EASTER EGG: 遮蔽拨开式竹笋彩蛋 (Occluded Bamboo Shoot Egg)
+   ============================================================ */
+#go-board-egg.go-egg {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 6px 12px 4px 14px;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.35s var(--ease-out-expo);
+}
+
+#go-board-egg[data-egg-state="revealed"] {
+  background: rgba(247, 249, 244, 0.8);
+}
+
+#go-board-egg .egg-whisper {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  letter-spacing: 0.06em;
+  padding-bottom: 14px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(8px);
+  transition:
+    opacity 0.35s ease,
+    transform 0.38s var(--ease-out-expo);
+  pointer-events: none;
+}
+
+#go-board-egg[data-egg-state="revealed"] .egg-whisper {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.egg-vignette {
+  width: 156px;
+  height: 76px;
+  display: block;
+  overflow: visible;
+  flex-shrink: 0;
+}
+
+/* Miniature Go board: tucked behind front bamboo shoots while idle */
+#go-board-egg .egg-board {
+  transform-origin: 66px 56px;
+  transform: translateY(7px) scale(0.94);
+  transition: transform 0.52s var(--ease-out-expo);
+}
+
+#go-board-egg[data-egg-state="revealed"] .egg-board {
+  transform: translateY(-4px) scale(1);
+}
+
+/* Back framing shoots */
+#go-board-egg .egg-shoot-l2 {
+  transform-origin: 35px 72px;
+  transition: transform 0.6s var(--ease-out-expo);
+}
+
+#go-board-egg .egg-shoot-r2 {
+  transform-origin: 97px 72px;
+  transition: transform 0.6s var(--ease-out-expo);
+}
+
+#go-board-egg[data-egg-state="revealed"] .egg-shoot-l2 {
+  transform: translateX(-10px) rotate(-6deg);
+}
+
+#go-board-egg[data-egg-state="revealed"] .egg-shoot-r2 {
+  transform: translateX(10px) rotate(6deg);
+}
+
+/* Front occluding bamboo shoots */
+#go-board-egg .egg-shoot-l {
+  transform-origin: 42px 72px;
+  transform: translateX(0) rotate(0deg);
+  transition: transform 0.58s var(--ease-out-expo);
+}
+
+#go-board-egg .egg-shoot-r {
+  transform-origin: 90px 72px;
+  transform: translateX(0) rotate(0deg);
+  transition: transform 0.58s var(--ease-out-expo);
+}
+
+/* Restrained periodic micro-twitch clue in idle state */
+@keyframes egg-shoot-clue {
+  0%,
+  82%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+  87% {
+    transform: translateX(2px) rotate(2.4deg);
+  }
+  92% {
+    transform: translateX(0.4px) rotate(0.4deg);
+  }
+  96% {
+    transform: translateX(1.4px) rotate(1.6deg);
+  }
+}
+
+#go-board-egg[data-egg-state="idle"] .egg-shoot-r {
+  animation: egg-shoot-clue 7.6s ease-in-out infinite;
+}
+
+#go-board-egg[data-egg-state="revealed"] .egg-shoot-l {
+  transform: translateX(-28px) rotate(-13deg);
+}
+
+#go-board-egg[data-egg-state="revealed"] .egg-shoot-r {
+  animation: none;
+  transform: translateX(28px) rotate(13deg);
+}
+
+/* Tianyuan black stone drops onto center upon reveal */
+#go-board-egg .egg-drop-stone {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.76);
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    opacity 0.34s ease 0.1s,
+    transform 0.46s var(--ease-out-expo) 0.1s;
+}
+
+#go-board-egg[data-egg-state="revealed"] .egg-drop-stone {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@media (max-width: 520px) {
+  #go-board-egg.go-egg {
+    gap: 6px;
+    padding: 6px 6px 4px 10px;
+  }
+
+  .egg-vignette {
+    width: 144px;
+    height: 70px;
+  }
+}
+
+/* ============================================================
+   ACCESSIBILITY: prefers-reduced-motion
+   Specificity >= every animated / stateful selector above
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  #go-board-egg,
+  #go-board-egg.go-egg,
+  #go-board-egg[data-egg-state="idle"],
+  #go-board-egg[data-egg-state="revealed"],
+  #go-board-egg .egg-whisper,
+  #go-board-egg[data-egg-state="revealed"] .egg-whisper,
+  #go-board-egg .egg-board,
+  #go-board-egg[data-egg-state="revealed"] .egg-board,
+  #go-board-egg .egg-shoot-l,
+  #go-board-egg .egg-shoot-l2,
+  #go-board-egg .egg-shoot-r,
+  #go-board-egg .egg-shoot-r2,
+  #go-board-egg[data-egg-state="idle"] .egg-shoot-r,
+  #go-board-egg[data-egg-state="revealed"] .egg-shoot-l,
+  #go-board-egg[data-egg-state="revealed"] .egg-shoot-l2,
+  #go-board-egg[data-egg-state="revealed"] .egg-shoot-r,
+  #go-board-egg[data-egg-state="revealed"] .egg-shoot-r2,
+  #go-board-egg .egg-drop-stone,
+  #go-board-egg[data-egg-state="revealed"] .egg-drop-stone {
+    animation: none;
+    transition: none;
+  }
+}

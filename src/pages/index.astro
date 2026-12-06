@@ -3,6 +3,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import BambooHero from '../components/BambooHero.astro';
 import SteppingStones from '../components/SteppingStones.astro';
 import BambooSlats from '../components/BambooSlats.astro';
+import BambooShootEgg from '../components/BambooShootEgg.astro';
 import GrowingCulm from '../components/GrowingCulm.astro';
 import GroveFooter from '../components/GroveFooter.astro';
 import '../styles/home.css';
@@ -64,7 +65,9 @@ const homeJsonLd = {
     <main class="container">
       <SteppingStones />
 
-      <BambooSlats />
+      <BambooSlats>
+        <BambooShootEgg slot="corner-egg" />
+      </BambooSlats>
 
       <GrowingCulm />
 
