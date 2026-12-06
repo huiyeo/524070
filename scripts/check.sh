@@ -4,22 +4,18 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT}"
 
-echo "[1/4] Checking shell script syntax..."
-bash -n deploy.sh scripts/check.sh
+echo "[1/5] Checking shell script syntax..."
+bash -n scripts/check.sh scripts/setup-cloudflare-deploy.sh
 
-echo "[2/4] Checking JS syntax..."
-if command -v node >/dev/null 2>&1; then
-  node --check src/assets/board.js
-else
-  echo "  (node not installed; skipping JS syntax check)"
-fi
+echo "[2/5] Checking JS syntax..."
+node --check public/assets/board.js
 
-echo "[3/4] Checking GLSL safety and JS/GLSL constant parity..."
+echo "[3/5] Checking GLSL safety, JS/GLSL constant parity, and GitHub workflow guards..."
 python3 - <<'PY'
 import re
 from pathlib import Path
 
-src = Path("src/assets/board.js").read_text(encoding="utf-8")
+src = Path("public/assets/board.js").read_text(encoding="utf-8")
 
 # 1. Verify JS and GLSL share identical board geometry & bake constants
 js_vals = {
@@ -68,7 +64,10 @@ for shader_name, shader_body in shader_blocks.items():
                 raise SystemExit(f"Unguarded GLSL pow() base on {shader_name} line {idx}: {line.strip()}")
 
 # 3. Verify GitHub workflows use actions/checkout@v7+ (required by SHA-256 repo)
-for wf in sorted(Path(".github/workflows").glob("*.y*ml")):
+workflows = sorted(Path(".github/workflows").glob("*.y*ml"))
+if not workflows:
+    raise SystemExit("No GitHub workflow files found in .github/workflows/")
+for wf in workflows:
     for idx, line in enumerate(wf.read_text(encoding="utf-8").splitlines(), 1):
         m = re.search(r"actions/checkout@v(\d+)", line)
         if m and int(m.group(1)) < 7:
@@ -79,5 +78,8 @@ for wf in sorted(Path(".github/workflows").glob("*.y*ml")):
 print(f"  GLSL ({len(shader_blocks)} shaders) and workflow checks passed.")
 PY
 
-echo "[4/4] Running test suite..."
-python3 -m unittest discover -s tests -v
+echo "[4/5] Running Astro type check and static build..."
+npm run check && npm run build
+
+echo "[5/5] Running Seam 1 + Seam 2 test suite..."
+ASTRO_TEST_DIST="${ROOT}/dist" python3 -m unittest discover -s tests -v

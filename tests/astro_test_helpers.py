@@ -1,0 +1,134 @@
+"""Shared Astro build, static server, and strict Playwright listeners for Seam 1 & Seam 2 tests."""
+
+from __future__ import annotations
+
+import atexit
+import functools
+import http.server
+import os
+import shutil
+import subprocess
+import tempfile
+import threading
+from pathlib import Path
+from urllib.parse import urlparse
+
+try:
+    from playwright.sync_api import sync_playwright
+
+    HAS_PLAYWRIGHT = True
+except ImportError:
+    sync_playwright = None
+    HAS_PLAYWRIGHT = False
+
+CHROME_BIN = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
+ROOT = Path(__file__).resolve().parent.parent
+
+_SHARED_DIST_DIR: Path | None = None
+_SHARED_TMP_DIR: tempfile.TemporaryDirectory[str] | None = None
+
+
+class QuietHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, format: str, *args: object) -> None:
+        return
+
+
+def build_astro(out_dir: Path) -> Path:
+    proc = subprocess.run(
+        ["npx", "--no-install", "astro", "build", "--outDir", str(out_dir)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise AssertionError(
+            f"astro build failed (exit {proc.returncode}):\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+        )
+    return out_dir
+
+
+def _cleanup_shared_tmp() -> None:
+    global _SHARED_TMP_DIR
+    if _SHARED_TMP_DIR is not None:
+        _SHARED_TMP_DIR.cleanup()
+        _SHARED_TMP_DIR = None
+
+
+def get_shared_astro_dist() -> Path:
+    """Return a single cached Astro dist/ directory per test process.
+
+    Reuses ASTRO_TEST_DIST when set by scripts/check.sh after `npm run build`,
+    otherwise builds once into a temporary directory cleaned up at process exit.
+    """
+    global _SHARED_DIST_DIR, _SHARED_TMP_DIR
+
+    env_dist = os.environ.get("ASTRO_TEST_DIST")
+    if env_dist:
+        candidate = Path(env_dist).resolve()
+        if not candidate.is_dir():
+            raise AssertionError(f"ASTRO_TEST_DIST does not point to an existing directory: {candidate}")
+        return candidate
+
+    if _SHARED_DIST_DIR is not None and _SHARED_DIST_DIR.is_dir():
+        return _SHARED_DIST_DIR
+
+    _SHARED_TMP_DIR = tempfile.TemporaryDirectory(prefix="524070-astro-test-")
+    atexit.register(_cleanup_shared_tmp)
+    _SHARED_DIST_DIR = build_astro(Path(_SHARED_TMP_DIR.name) / "dist")
+    return _SHARED_DIST_DIR
+
+
+def start_static_server(dist_dir: Path) -> tuple[http.server.ThreadingHTTPServer, str]:
+    handler = functools.partial(QuietHTTPRequestHandler, directory=str(dist_dir))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server, f"http://127.0.0.1:{port}"
+
+
+def attach_strict_listeners(
+    page,
+    base_url: str,
+    *,
+    loaded_fonts: list[str] | None = None,
+) -> list[str]:
+    """Attach strict pageerror/console/network checks and mock external CJK font CDN."""
+    errors: list[str] = []
+
+    page.route(
+        "https://cdn.staticfile.net/**",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="text/css",
+            body="/* mocked external CJK font */",
+        ),
+    )
+    page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
+    page.on(
+        "console",
+        lambda m: errors.append(f"console.{m.type}: {m.text}") if m.type == "error" else None,
+    )
+
+    def on_response(resp) -> None:
+        url = resp.url
+        if not url.startswith(base_url):
+            return
+        if resp.status >= 400:
+            errors.append(f"http {resp.status}: {url}")
+        elif loaded_fonts is not None and ".woff2" in url and resp.status == 200:
+            loaded_fonts.append(url)
+
+    def on_request_failed(req) -> None:
+        if not req.url.startswith(base_url):
+            return
+        failure = str(req.failure or "")
+        # Chromium may cancel an in-flight /favicon.svg fetch during reload/navigation races.
+        if urlparse(req.url).path == "/favicon.svg" and "ERR_ABORTED" in failure:
+            return
+        errors.append(f"requestfailed: {req.url} ({req.failure})")
+
+    page.on("response", on_response)
+    page.on("requestfailed", on_request_failed)
+    return errors

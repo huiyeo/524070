@@ -455,7 +455,7 @@
 
 .toc-spine-wrap {
   position: relative;
-  padding-left: 22px;
+  padding-left: 26px;
 }
 
 .toc-track {
@@ -513,7 +513,7 @@
 .toc-item::before {
   content: "";
   position: absolute;
-  left: -21px;
+  left: -25px;
   top: 5px;
   width: 10px;
   height: 5px;
@@ -531,7 +531,7 @@
 
 .toc-leaf {
   position: absolute;
-  left: -12px;
+  left: -16px;
   top: 0;
   width: 12px;
   height: 12px;

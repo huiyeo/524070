@@ -1,24 +1,21 @@
-import functools
-import http.server
 import json
 import re
-import shutil
-import subprocess
-import tempfile
-import threading
+import sys
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-try:
-    from playwright.sync_api import sync_playwright
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-    HAS_PLAYWRIGHT = True
-except ImportError:
-    HAS_PLAYWRIGHT = False
-
-CHROME_BIN = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
-ROOT = Path(__file__).resolve().parent.parent
+from astro_test_helpers import (  # noqa: E402
+    CHROME_BIN,
+    HAS_PLAYWRIGHT,
+    attach_strict_listeners,
+    get_shared_astro_dist,
+    start_static_server,
+    sync_playwright,
+)
 
 EXPECTED_ARTICLE_SLUGS = (
     "bamboo-home-notes",
@@ -27,31 +24,10 @@ EXPECTED_ARTICLE_SLUGS = (
 )
 
 
-def build_astro(out_dir: Path) -> Path:
-    proc = subprocess.run(
-        ["npx", "--no-install", "astro", "build", "--outDir", str(out_dir)],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if proc.returncode != 0:
-        raise AssertionError(
-            f"astro build failed (exit {proc.returncode}):\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
-        )
-    return out_dir
-
-
 class TestAstroArticlesBuildSeam(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls._tmp = tempfile.TemporaryDirectory()
-        cls.dist_dir = Path(cls._tmp.name) / "dist"
-        build_astro(cls.dist_dir)
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls._tmp.cleanup()
+        cls.dist_dir = get_shared_astro_dist()
 
     def test_builds_three_article_routes_rss_feed_and_footer_rss_link(self) -> None:
         for slug in EXPECTED_ARTICLE_SLUGS:
@@ -271,11 +247,6 @@ class TestAstroArticlesBuildSeam(unittest.TestCase):
                 self.assertTrue(resolved.is_file(), f"Broken link {target} in {html_file.relative_to(self.dist_dir)}")
 
 
-class _QuietHandler(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, format: str, *args: object) -> None:
-        return
-
-
 @unittest.skipUnless(
     HAS_PLAYWRIGHT and CHROME_BIN,
     "Browser E2E seam requires Playwright and Chrome/Chromium",
@@ -283,16 +254,8 @@ class _QuietHandler(http.server.SimpleHTTPRequestHandler):
 class TestAstroArticlesBrowserSeam(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls._tmp = tempfile.TemporaryDirectory()
-        cls.dist_dir = Path(cls._tmp.name) / "dist"
-        build_astro(cls.dist_dir)
-
-        handler = functools.partial(_QuietHandler, directory=str(cls.dist_dir))
-        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
-        cls.port = cls.server.server_address[1]
-        cls.base_url = f"http://127.0.0.1:{cls.port}"
-        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
-        cls.thread.start()
+        cls.dist_dir = get_shared_astro_dist()
+        cls.server, cls.base_url = start_static_server(cls.dist_dir)
 
         cls._pw = sync_playwright().start()
         cls.browser = cls._pw.chromium.launch(
@@ -307,32 +270,9 @@ class TestAstroArticlesBrowserSeam(unittest.TestCase):
         cls._pw.stop()
         cls.server.shutdown()
         cls.server.server_close()
-        cls._tmp.cleanup()
 
     def _attach_strict_listeners(self, page) -> list[str]:
-        errors: list[str] = []
-        page.route(
-            "https://cdn.staticfile.net/**",
-            lambda route: route.fulfill(status=200, content_type="text/css", body="/* mocked external CJK font */"),
-        )
-        page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
-        page.on(
-            "console",
-            lambda m: errors.append(f"console.{m.type}: {m.text}") if m.type == "error" else None,
-        )
-        page.on(
-            "response",
-            lambda resp: errors.append(f"http {resp.status}: {resp.url}")
-            if resp.url.startswith(self.base_url) and resp.status >= 400
-            else None,
-        )
-        page.on(
-            "requestfailed",
-            lambda req: errors.append(f"requestfailed: {req.url} ({req.failure})")
-            if req.url.startswith(self.base_url)
-            else None,
-        )
-        return errors
+        return attach_strict_listeners(page, self.base_url)
 
     def test_homepage_growing_culm_scrolls_sprouts_and_navigates_to_article(self) -> None:
         context = self.browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
