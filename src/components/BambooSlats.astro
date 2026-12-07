@@ -1,0 +1,192 @@
+---
+import { getCollection } from 'astro:content';
+import { slatSpecs } from '../data/slats';
+import '../styles/slats.css';
+
+interface ResolvedBambooSlat {
+  readonly id: string;
+  readonly num: string;
+  readonly foldedTitle: string;
+  readonly meta: string;
+  readonly badge: string;
+  readonly title: string;
+  readonly description: string;
+  readonly footNote: string;
+  readonly href?: string;
+  readonly ctaLabel?: string;
+  readonly wipLabel?: string;
+}
+
+const projects = await getCollection('projects');
+const projectsById = new Map(projects.map((entry) => [entry.id, entry]));
+
+const slats: readonly ResolvedBambooSlat[] = slatSpecs.map((spec) => {
+  if (spec.kind === 'wip') {
+    return {
+      id: spec.id,
+      num: spec.num,
+      foldedTitle: spec.foldedTitle,
+      meta: spec.meta,
+      badge: spec.badge,
+      title: spec.title,
+      description: spec.description,
+      footNote: spec.footNote,
+      wipLabel: spec.wipLabel,
+    };
+  }
+
+  const entry = projectsById.get(spec.projectId);
+  if (!entry) {
+    throw new Error(`Missing project content entry for bamboo slat: ${spec.projectId}`);
+  }
+
+  return {
+    id: entry.id,
+    num: spec.num,
+    foldedTitle: spec.foldedTitle,
+    meta: `SLAT ${spec.num} · ${entry.data.year}`,
+    badge: entry.data.status,
+    title: entry.data.title,
+    description: entry.data.summary,
+    footNote: entry.data.stack,
+    href: `/projects/${entry.id}/`,
+    ctaLabel: spec.ctaLabel,
+  };
+});
+---
+<section id="works" class="works-section">
+  <div class="works-head-row">
+    <div>
+      <div class="section-kicker font-mono">02 · 竹简</div>
+      <h2 class="section-heading font-serif">作品</h2>
+    </div>
+  </div>
+
+  <div class="bamboo-scroll-frame">
+    <div class="bamboo-slats" id="bamboo-slats" role="region" aria-label="精选项目竹简">
+      {
+        slats.map((slat, idx) => (
+          <article
+            class={idx === 0 ? 'bamboo-slat is-open' : 'bamboo-slat'}
+            data-slat={String(idx)}
+            data-slat-id={slat.id}
+          >
+            <button
+              type="button"
+              class="slat-trigger"
+              aria-expanded={idx === 0 ? 'true' : 'false'}
+              aria-controls={`slat-panel-${idx}`}
+            >
+              <span class="slat-num font-mono">{slat.num}</span>
+              <span class="slat-vert-title font-serif">{slat.foldedTitle}</span>
+              <span class="slat-dot" aria-hidden="true"></span>
+            </button>
+
+            <div class="slat-open" id={`slat-panel-${idx}`}>
+              <div class="slat-open-inner">
+                <div>
+                  <div class="slat-open-top">
+                    <span class="slat-num font-mono">{slat.meta}</span>
+                    <span class="slat-badge font-mono">{slat.badge}</span>
+                  </div>
+                  <h3 class="slat-open-title font-serif">{slat.title}</h3>
+                  <p class="slat-open-desc">{slat.description}</p>
+                </div>
+                <div class="slat-open-foot font-mono">
+                  <span>{slat.footNote}</span>
+                  {slat.href ? (
+                    <a href={slat.href} class="slat-link">
+                      {slat.ctaLabel ?? '阅读详述 ↗'}
+                    </a>
+                  ) : (
+                    <span class="slat-wip">{slat.wipLabel ?? '筹备中'}</span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+
+  <div class="works-egg-bar"><slot name="corner-egg" /></div>
+</section>
+
+<script>
+  const slatsWrap = document.getElementById('bamboo-slats');
+  const slats = Array.from(document.querySelectorAll<HTMLElement>('#bamboo-slats .bamboo-slat'));
+
+  function syncSlatOpenWidth() {
+    if (!slatsWrap) return;
+    if (window.innerWidth <= 820) {
+      slatsWrap.style.removeProperty('--slat-open-w');
+      return;
+    }
+    const totalW = slatsWrap.clientWidth;
+    const count = slats.length;
+    const gap = 12;
+    const foldedW = 82;
+    const borderPx = 2;
+    const expandedW = Math.max(320, totalW - (count - 1) * foldedW - (count - 1) * gap - borderPx);
+    slatsWrap.style.setProperty('--slat-open-w', `${Math.floor(expandedW)}px`);
+  }
+
+  function activateSlat(target: HTMLElement) {
+    slats.forEach((slat) => {
+      const isOpen = slat === target;
+      slat.classList.toggle('is-open', isOpen);
+      const trigger = slat.querySelector<HTMLButtonElement>('.slat-trigger');
+      if (trigger) {
+        trigger.setAttribute('aria-expanded', String(isOpen));
+      }
+    });
+  }
+
+  let lastPointerX: number | null = null;
+  let lastPointerY: number | null = null;
+
+  if (slatsWrap && slats.length > 0) {
+    syncSlatOpenWidth();
+    window.addEventListener('resize', syncSlatOpenWidth);
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(syncSlatOpenWidth).observe(slatsWrap);
+    }
+
+    document.addEventListener(
+      'mousemove',
+      (event) => {
+        lastPointerX = event.clientX;
+        lastPointerY = event.clientY;
+      },
+      { passive: true }
+    );
+
+    slats.forEach((slat) => {
+      const trigger = slat.querySelector<HTMLButtonElement>('.slat-trigger');
+
+      slat.addEventListener('mouseenter', (event) => {
+        if (window.innerWidth <= 820) return;
+        if (event.clientX === lastPointerX && event.clientY === lastPointerY) return;
+        lastPointerX = event.clientX;
+        lastPointerY = event.clientY;
+        activateSlat(slat);
+      });
+
+      slat.addEventListener('click', (event) => {
+        const target = event.target as HTMLElement | null;
+        if (target?.closest('a')) return;
+        if (!slat.classList.contains('is-open')) {
+          activateSlat(slat);
+        }
+      });
+
+      if (trigger) {
+        trigger.addEventListener('click', (event) => {
+          event.stopPropagation();
+          activateSlat(slat);
+        });
+      }
+    });
+  }
+</script>

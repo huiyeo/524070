@@ -1,0 +1,108 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import BambooHero from '../components/BambooHero.astro';
+import SteppingStones from '../components/SteppingStones.astro';
+import BambooSlats from '../components/BambooSlats.astro';
+import BambooShootEgg from '../components/BambooShootEgg.astro';
+import GrowingCulm from '../components/GrowingCulm.astro';
+import GroveFooter from '../components/GroveFooter.astro';
+import '../styles/home.css';
+import '../styles/culm.css';
+import { site } from '../data/site';
+
+const navItems = [
+  { href: '#path', label: '步阶' },
+  { href: '#works', label: '竹简' },
+  { href: '#notes', label: '拔节' },
+] as const;
+
+const homeJsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Person',
+      '@id': `${site.baseUrl}/#person`,
+      name: site.author,
+      url: `${site.baseUrl}/`,
+      sameAs: [site.githubUrl],
+      knowsAbout: ['Vibe Coding', 'Systems Architecture', 'Self-Hosting'],
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${site.baseUrl}/#website`,
+      name: site.domain,
+      url: `${site.baseUrl}/`,
+      inLanguage: 'zh-CN',
+      author: { '@id': `${site.baseUrl}/#person` },
+    },
+    {
+      '@type': 'ProfilePage',
+      name: site.title,
+      description: site.description,
+      url: `${site.baseUrl}/`,
+      inLanguage: 'zh-CN',
+      isPartOf: { '@id': `${site.baseUrl}/#website` },
+      mainEntity: { '@id': `${site.baseUrl}/#person` },
+    },
+  ],
+};
+---
+<BaseLayout title={site.title} description={site.description} canonicalPath="/" jsonLd={homeJsonLd}>
+  <BambooHero navItems={navItems} />
+
+  <div class="grove-body">
+    <svg class="dappled-shadow ds-left js-dapple" data-speed="0.06" viewBox="0 0 340 460" fill="none" aria-hidden="true">
+      <path d="M10 40 C95 75, 175 125, 250 190 C165 148, 85 110, 10 40 Z" fill="#3D6B44" />
+      <path d="M-10 110 C85 130, 175 155, 265 198 C175 182, 85 152, -10 110 Z" fill="#3D6B44" opacity="0.75" />
+      <path d="M20 230 C110 250, 195 280, 270 330 C185 305, 100 272, 20 230 Z" fill="#3D6B44" opacity="0.6" />
+    </svg>
+    <svg class="dappled-shadow ds-right js-dapple" data-speed="-0.05" viewBox="0 0 360 480" fill="none" aria-hidden="true">
+      <path d="M350 50 C260 85, 175 135, 100 205 C185 162, 270 120, 350 50 Z" fill="#3D6B44" />
+      <path d="M365 135 C270 155, 180 185, 95 232 C185 210, 275 180, 365 135 Z" fill="#3D6B44" opacity="0.75" />
+      <path d="M330 270 C245 292, 165 322, 92 372 C175 344, 255 312, 330 270 Z" fill="#3D6B44" opacity="0.55" />
+    </svg>
+
+    <main class="container">
+      <SteppingStones />
+
+      <BambooSlats>
+        <BambooShootEgg slot="corner-egg" />
+      </BambooSlats>
+
+      <GrowingCulm />
+
+      <GroveFooter />
+    </main>
+  </div>
+</BaseLayout>
+
+<script>
+  const dapples = document.querySelectorAll<HTMLElement>('.js-dapple');
+  const reduceMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let ticking = false;
+
+  function updateDapples() {
+    ticking = false;
+    if (reduceMotionQuery?.matches) return;
+    const sy = window.scrollY;
+    dapples.forEach((d) => {
+      const sp = parseFloat(d.getAttribute('data-speed') || '0.05');
+      d.style.transform = `translate3d(0, ${(sy * sp).toFixed(1)}px, 0)`;
+    });
+  }
+
+  if (dapples.length > 0 && !reduceMotionQuery?.matches) {
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!ticking) {
+          ticking = true;
+          requestAnimationFrame(updateDapples);
+        }
+      },
+      { passive: true }
+    );
+    window.addEventListener('resize', updateDapples);
+    updateDapples();
+  }
+</script>

@@ -1,0 +1,291 @@
+---
+import { site } from '../data/site';
+
+export interface NavItem {
+  readonly href: string;
+  readonly label: string;
+}
+
+export interface Props {
+  navItems?: readonly NavItem[];
+}
+
+const { navItems = [{ href: '#path', label: '步阶' }] } = Astro.props;
+
+interface StalkConfig {
+  x: number;
+  topY: number;
+  segs: number;
+  width: number;
+  lean: number;
+  color: string;
+  nodeColor: string;
+  opacity: number;
+  sway: number;
+  dur: number;
+  delay: number;
+  leafChance: number;
+  leafScale: number;
+  leafDir: number;
+}
+
+function mulberry32(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state += 0x6d2b79f5;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function buildStalkSvg(cfg: StalkConfig, rand: () => number): string {
+  const origin = `${cfg.x}px 830px`;
+  const swayFrom = (-cfg.sway * 0.72).toFixed(2);
+  const swayTo = cfg.sway.toFixed(2);
+  const dur = cfg.dur.toFixed(1);
+  const delay = (-cfg.delay).toFixed(1);
+
+  const parts: string[] = [
+    `<g class="b-stalk" opacity="${cfg.opacity.toFixed(2)}" style="transform-origin:${origin};--sway-from:${swayFrom}deg;--sway-to:${swayTo}deg;--dur:${dur}s;--delay:${delay}s">`,
+  ];
+
+  const segs = cfg.segs;
+  const baseY = 835;
+  const segH = (baseY - cfg.topY) / segs;
+  let curX = cfg.x;
+  let curY = baseY;
+
+  for (let i = 0; i < segs; i++) {
+    const nextY = curY - segH;
+    const nextX = curX + cfg.lean;
+    const w = Math.max(2.2, cfg.width * (1 - i * 0.08));
+
+    parts.push(
+      `<path d="M${curX.toFixed(1)} ${(curY - 3).toFixed(1)} L${nextX.toFixed(1)} ${(nextY + 4).toFixed(1)}" stroke="${cfg.color}" stroke-width="${w.toFixed(1)}" stroke-linecap="round"/>`
+    );
+
+    if (i < segs - 1) {
+      const nw = w * 0.78 + 3;
+      parts.push(
+        `<path d="M${(nextX - nw).toFixed(1)} ${nextY.toFixed(1)} L${(nextX + nw).toFixed(1)} ${nextY.toFixed(1)}" stroke="${cfg.nodeColor}" stroke-width="${Math.max(1.2, w * 0.24).toFixed(1)}" stroke-linecap="round"/>`
+      );
+
+      if (i >= 1 && rand() < cfg.leafChance) {
+        const dir = cfg.leafDir !== 0 ? cfg.leafDir : rand() > 0.5 ? 1 : -1;
+        const leafOrigin = dir > 0 ? 'left center' : 'right center';
+        const ldur = (5.2 + rand() * 3.2).toFixed(1);
+        const ldelay = (-rand() * 5).toFixed(1);
+        parts.push(
+          `<g class="b-leaf-cluster" style="transform-origin:${leafOrigin};--ldur:${ldur}s;--ldelay:${ldelay}s">`
+        );
+
+        const leafCount = 2 + Math.floor(rand() * 3);
+        for (let j = 0; j < leafCount; j++) {
+          const len = (52 + rand() * 56) * cfg.leafScale;
+          const spreadY = (-36 + j * 22 + (rand() - 0.5) * 14) * cfg.leafScale;
+          const droop = (10 + j * 8) * cfg.leafScale;
+          const ex = nextX + dir * len;
+          const ey = nextY + spreadY + droop;
+          const c1x = nextX + dir * len * 0.42;
+          const c1y = nextY + spreadY - 12 * cfg.leafScale;
+          const c2x = nextX + dir * len * 0.52;
+          const c2y = nextY + spreadY + 8 * cfg.leafScale;
+          const leafOpacity = (0.68 + rand() * 0.3).toFixed(2);
+
+          parts.push(
+            `<path d="M${nextX.toFixed(1)} ${nextY.toFixed(1)} Q${c1x.toFixed(1)} ${c1y.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)} Q${c2x.toFixed(1)} ${c2y.toFixed(1)} ${nextX.toFixed(1)} ${nextY.toFixed(1)} Z" fill="${cfg.color}" opacity="${leafOpacity}"/>`
+          );
+        }
+        parts.push('</g>');
+      }
+    }
+
+    curX = nextX;
+    curY = nextY;
+  }
+
+  parts.push('</g>');
+  return parts.join('');
+}
+
+const rand = mulberry32(524070);
+
+const farSvgHtml = [
+  40, 108, 175, 245, 318, 392, 468, 545, 625, 705, 785, 865, 945, 1020, 1095, 1170, 1245, 1320, 1390,
+]
+  .map((x) =>
+    buildStalkSvg(
+      {
+        x: x + (rand() - 0.5) * 26,
+        topY: -20 + rand() * 140,
+        segs: 4 + Math.floor(rand() * 2),
+        width: 4 + rand() * 2.5,
+        lean: (rand() - 0.5) * 8,
+        color: '#B2CAAA',
+        nodeColor: '#94B38E',
+        opacity: 0.42 + rand() * 0.22,
+        sway: 1.3 + rand() * 1.1,
+        dur: 10.5 + rand() * 4.5,
+        delay: rand() * 8,
+        leafChance: 0.68,
+        leafScale: 0.72,
+        leafDir: 0,
+      },
+      rand
+    )
+  )
+  .join('');
+
+const midSvgHtml = [28, 92, 158, 224, 296, 368, 442, 520, 920, 998, 1072, 1144, 1216, 1284, 1348, 1410]
+  .map((x) => {
+    const isLeft = x < 720;
+    return buildStalkSvg(
+      {
+        x: x + (rand() - 0.5) * 22,
+        topY: -30 + rand() * 110,
+        segs: 4 + Math.floor(rand() * 2),
+        width: 6.5 + rand() * 3.2,
+        lean: isLeft ? -2 - rand() * 5 : 2 + rand() * 5,
+        color: '#739D70',
+        nodeColor: '#4D734C',
+        opacity: 0.56 + rand() * 0.2,
+        sway: 1.8 + rand() * 1.3,
+        dur: 8.0 + rand() * 3.4,
+        delay: rand() * 7,
+        leafChance: 0.82,
+        leafScale: 0.95,
+        leafDir: isLeft ? 1 : -1,
+      },
+      rand
+    );
+  })
+  .join('');
+
+const foreSvgHtml = [14, 68, 128, 194, 264, 336, 1104, 1176, 1246, 1312, 1372, 1426]
+  .map((x) => {
+    const isLeft = x < 720;
+    const edgeFactor = isLeft ? 1 - x / 420 : (x - 1020) / 420;
+    return buildStalkSvg(
+      {
+        x: x + (rand() - 0.5) * 18,
+        topY: -40 + rand() * 90,
+        segs: 4,
+        width: 8.5 + edgeFactor * 4.5 + rand() * 2,
+        lean: isLeft ? -3 - rand() * 6 : 3 + rand() * 6,
+        color: '#3D6B44',
+        nodeColor: '#1B2D1F',
+        opacity: 0.58 + edgeFactor * 0.24,
+        sway: 2.0 + rand() * 1.4,
+        dur: 6.6 + rand() * 2.6,
+        delay: rand() * 6,
+        leafChance: 0.9,
+        leafScale: 1.12,
+        leafDir: isLeft ? 1 : -1,
+      },
+      rand
+    );
+  })
+  .join('');
+
+const roleSlides = [...site.identities, site.identities[0]];
+---
+<header class="site-header">
+  <div class="container">
+    <div class="nav-bar">
+      <div class="brand-group">
+        <a href="#top" class="brand-logo font-mono">
+          <span class="bamboo-mark" aria-hidden="true"><i></i><i></i></span>
+          <span>{site.domain}</span>
+        </a>
+        <div class="role-flip" aria-label="身份轮播">
+          <div class="role-track">
+            {roleSlides.map((phrase) => <span>{phrase}</span>)}
+          </div>
+        </div>
+      </div>
+      <nav class="nav-links" aria-label="主导航">
+        {
+          navItems.map((item) => (
+            <a href={item.href} class="roll-link">
+              <span>{item.label}</span>
+              <span>{item.label}</span>
+            </a>
+          ))
+        }
+      </nav>
+    </div>
+  </div>
+</header>
+
+<section class="bamboo-hero is-visible" id="top">
+  <div class="grove-stage" aria-hidden="true">
+    <div class="grove-layer" data-parallax="0.35">
+      <svg id="grove-far" viewBox="0 0 1440 820" preserveAspectRatio="xMidYMax slice" fill="none" set:html={farSvgHtml} />
+    </div>
+    <div class="grove-layer" data-parallax="0.72">
+      <svg id="grove-mid" viewBox="0 0 1440 820" preserveAspectRatio="xMidYMax slice" fill="none" set:html={midSvgHtml} />
+    </div>
+    <div class="grove-layer" data-parallax="1.2">
+      <svg id="grove-fore" viewBox="0 0 1440 820" preserveAspectRatio="xMidYMax slice" fill="none" set:html={foreSvgHtml} />
+    </div>
+  </div>
+
+  <svg class="drifting-leaf l1" width="32" height="12" viewBox="0 0 32 12" fill="none" aria-hidden="true">
+    <path d="M1 7 C10 1, 22 1, 31 6 C22 10, 10 10, 1 7 Z" fill="#3D6B44" />
+  </svg>
+  <svg class="drifting-leaf l2" width="26" height="10" viewBox="0 0 26 10" fill="none" aria-hidden="true">
+    <path d="M1 6 C8 1, 18 1, 25 5 C18 9, 8 9, 1 6 Z" fill="#7CA378" />
+  </svg>
+  <svg class="drifting-leaf l3" width="22" height="9" viewBox="0 0 22 9" fill="none" aria-hidden="true">
+    <path d="M1 5 C7 1, 15 1, 21 4.5 C15 8, 7 8, 1 5 Z" fill="#5B8659" />
+  </svg>
+
+  <div class="grove-mist" aria-hidden="true"></div>
+
+  <div class="hero-center">
+    <div class="hero-eyebrow font-mono">
+      <span class="reveal-mask"><span class="reveal-line d-1">524070.XYZ · 竹林清风</span></span>
+    </div>
+    <h1 class="hero-name font-display">
+      <span class="reveal-mask"><span class="reveal-line d-2">{site.author}</span></span>
+    </h1>
+    <svg class="hero-svg-line" viewBox="0 0 260 18" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M6,12 Q85,3 140,10 T254,8" />
+    </svg>
+    <p class="hero-tagline">
+      <span class="reveal-mask"><span class="reveal-line d-3">{site.tagline[0]}</span></span>
+      <span class="reveal-mask"><span class="reveal-line d-4">{site.tagline[1]}</span></span>
+    </p>
+  </div>
+
+  <a href="#path" class="hero-scroll-cue font-mono" aria-label="入林浏览">
+    <span>STEP IN</span>
+    <span class="scroll-stem" aria-hidden="true"></span>
+  </a>
+</section>
+
+<script>
+  const hero = document.getElementById('top');
+  const layers = document.querySelectorAll<HTMLElement>('.grove-layer');
+  const reduceMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+
+  if (hero && layers.length > 0) {
+    hero.addEventListener('mousemove', (e) => {
+      if (reduceMotionQuery?.matches || window.innerWidth < 768) return;
+      const nx = (e.clientX / window.innerWidth - 0.5) * 2;
+      const ny = (e.clientY / window.innerHeight - 0.5) * 2;
+      layers.forEach((layer) => {
+        const depth = parseFloat(layer.getAttribute('data-parallax') || '0.5');
+        layer.style.transform = `translate3d(${(-nx * 14 * depth).toFixed(1)}px, ${(-ny * 6 * depth).toFixed(1)}px, 0)`;
+      });
+    });
+
+    hero.addEventListener('mouseleave', () => {
+      layers.forEach((layer) => {
+        layer.style.transform = 'translate3d(0, 0, 0)';
+      });
+    });
+  }
+</script>

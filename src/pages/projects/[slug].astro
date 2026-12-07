@@ -1,0 +1,88 @@
+---
+import { getCollection, render } from 'astro:content';
+import type { CollectionEntry } from 'astro:content';
+import ReadingLayout from '../../layouts/ReadingLayout.astro';
+import ProjectSpecs from '../../components/ProjectSpecs.astro';
+import type { SidenoteItem } from '../../components/BambooSidenotes.astro';
+import '../../styles/projects.css';
+import { site } from '../../data/site';
+
+export async function getStaticPaths() {
+  const entries = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+  return entries.map((project) => ({
+    params: { slug: project.id },
+    props: { project },
+  }));
+}
+
+interface Props {
+  project: CollectionEntry<'projects'>;
+}
+
+const { project } = Astro.props;
+const { Content, headings, remarkPluginFrontmatter } = await render(project);
+const sidenotes = (remarkPluginFrontmatter?.sidenotes ?? []) as SidenoteItem[];
+const canonicalPath = `/projects/${project.id}/`;
+const canonicalUrl = new URL(canonicalPath, site.baseUrl).href;
+
+const projectJsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebPage',
+      '@id': `${canonicalUrl}#webpage`,
+      name: `${project.data.title} — ${site.title}`,
+      description: project.data.summary,
+      url: canonicalUrl,
+      inLanguage: 'zh-CN',
+      isPartOf: { '@id': `${site.baseUrl}/#website` },
+    },
+    {
+      '@type': 'CreativeWork',
+      '@id': `${canonicalUrl}#work`,
+      name: project.data.title,
+      headline: project.data.subtitle,
+      description: project.data.summary,
+      dateCreated: project.data.year,
+      url: canonicalUrl,
+      inLanguage: 'zh-CN',
+      author: {
+        '@type': 'Person',
+        '@id': `${site.baseUrl}/#person`,
+        name: site.author,
+        url: `${site.baseUrl}/`,
+      },
+      mainEntityOfPage: { '@id': `${canonicalUrl}#webpage` },
+    },
+  ],
+};
+---
+<ReadingLayout
+  title={`${project.data.title} — ${site.title}`}
+  description={project.data.summary}
+  canonicalPath={canonicalPath}
+  jsonLd={projectJsonLd}
+  headingTitle={project.data.title}
+  subtitle={project.data.subtitle}
+  headings={headings}
+  sidenotes={sidenotes}
+>
+  <Fragment slot="meta">
+    <span class="meta-pill">PROJECT · 作品详述</span>
+    <span>{project.data.year}</span>
+    <span>·</span>
+    <span>{project.data.role}</span>
+  </Fragment>
+
+  <ProjectSpecs
+    slot="hero-extra"
+    year={project.data.year}
+    role={project.data.role}
+    stack={project.data.stack}
+    status={project.data.status}
+    linkUrl={project.data.linkUrl}
+    linkLabel={project.data.linkLabel}
+  />
+
+  <Content />
+</ReadingLayout>

@@ -1,0 +1,96 @@
+---
+import { getCollection, render } from 'astro:content';
+import type { CollectionEntry } from 'astro:content';
+import ReadingLayout from '../../layouts/ReadingLayout.astro';
+import type { SidenoteItem } from '../../components/BambooSidenotes.astro';
+import { site } from '../../data/site';
+
+export async function getStaticPaths() {
+  const articles = (await getCollection('articles')).sort((a, b) => a.data.order - b.data.order);
+  return articles.map((entry, idx) => ({
+    params: { slug: entry.id },
+    props: {
+      entry,
+      prevArticle: idx > 0 ? articles[idx - 1] : null,
+      nextArticle: idx < articles.length - 1 ? articles[idx + 1] : null,
+    },
+  }));
+}
+
+interface Props {
+  entry: CollectionEntry<'articles'>;
+  prevArticle: CollectionEntry<'articles'> | null;
+  nextArticle: CollectionEntry<'articles'> | null;
+}
+
+const { entry, prevArticle, nextArticle } = Astro.props;
+const { Content, headings, remarkPluginFrontmatter } = await render(entry);
+const sidenotes = (remarkPluginFrontmatter?.sidenotes ?? []) as SidenoteItem[];
+const canonicalPath = `/articles/${entry.id}/`;
+const formattedDate = entry.data.date.replaceAll('-', '.');
+
+const articleJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: entry.data.title,
+  description: entry.data.summary,
+  datePublished: entry.data.date,
+  inLanguage: 'zh-CN',
+  url: new URL(canonicalPath, site.baseUrl).href,
+  author: {
+    '@type': 'Person',
+    name: site.author,
+    url: `${site.baseUrl}/`,
+  },
+  publisher: {
+    '@type': 'Organization',
+    name: site.domain,
+  },
+};
+---
+<ReadingLayout
+  title={`${entry.data.title} — ${site.author} · ${site.domain}`}
+  description={entry.data.summary}
+  canonicalPath={canonicalPath}
+  ogType="article"
+  jsonLd={articleJsonLd}
+  headingTitle={entry.data.title}
+  subtitle={entry.data.summary}
+  headings={headings}
+  sidenotes={sidenotes}
+  railLabel="文章目录与边注"
+>
+  <Fragment slot="meta">
+    <span class="meta-pill">{entry.data.category}</span>
+    <time datetime={entry.data.date}>{formattedDate}</time>
+    {
+      entry.data.readingTime && (
+        <>
+          <span>·</span>
+          <span>阅读{entry.data.readingTime}</span>
+        </>
+      )
+    }
+  </Fragment>
+
+  <Content />
+
+  {
+    (prevArticle || nextArticle) && (
+      <nav slot="after-reading" class="pager-grid" aria-label="翻阅其他文章">
+        {prevArticle && (
+          <a href={`/articles/${prevArticle.id}/`} class="pager-card prev">
+            <div class="pager-dir font-mono">← 上一篇</div>
+            <div class="pager-title font-serif">{prevArticle.data.title}</div>
+          </a>
+        )}
+        {nextArticle && (
+          <a href={`/articles/${nextArticle.id}/`} class="pager-card next">
+            <div class="pager-dir font-mono">下一篇 →</div>
+            <div class="pager-title font-serif">{nextArticle.data.title}</div>
+          </a>
+        )}
+      </nav>
+    )
+  }
+</ReadingLayout>

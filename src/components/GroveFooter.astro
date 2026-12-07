@@ -1,0 +1,55 @@
+---
+import BambooEmblem from './BambooEmblem.astro';
+import { site } from '../data/site';
+---
+<footer class="grove-footer" id="contact">
+  <div class="footer-seal-group">
+    <span class="bamboo-emblem" aria-hidden="true">
+      <BambooEmblem width={28} height={32} />
+    </span>
+    <div class="footer-note">
+      <div class="footer-copyright font-mono">© 2026 {site.author} · {site.domain}</div>
+      <div id="grove-time-note">此刻 · 竹林静默</div>
+    </div>
+  </div>
+  <div class="footer-links font-mono">
+    {
+      site.email && (
+        <a href={`mailto:${site.email}`} class="roll-link">
+          <span>Email</span>
+          <span>Email</span>
+        </a>
+      )
+    }
+    <a href={site.githubUrl} target="_blank" rel="noopener noreferrer" class="roll-link">
+      <span>GitHub</span>
+      <span>GitHub</span>
+    </a>
+    {
+      site.rssUrl && (
+        <a href={site.rssUrl} class="roll-link">
+          <span>RSS</span>
+          <span>RSS</span>
+        </a>
+      )
+    }
+  </div>
+</footer>
+
+<script>
+  const timeNote = document.getElementById('grove-time-note');
+  if (timeNote) {
+    const h = new Date().getHours();
+    const phrase =
+      h >= 5 && h < 9
+        ? '此刻 · 晨雾微起，竹露未晞'
+        : h >= 9 && h < 14
+          ? '此刻 · 日影穿竹，清风徐来'
+          : h >= 14 && h < 18
+            ? '此刻 · 午后竹阴，宜慢思考'
+            : h >= 18 && h < 22
+              ? '此刻 · 暮色入林，灯火可亲'
+              : '此刻 · 深夜竹静，万籁俱寂';
+    timeNote.textContent = phrase;
+  }
+</script>

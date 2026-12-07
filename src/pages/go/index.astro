@@ -1,0 +1,164 @@
+---
+import { goArchiveArticles, goBoardPayload, goSite, goStones } from '../../data/go-archive';
+
+const canonical = `${goSite.baseUrl}${goSite.path}`;
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Person',
+      '@id': `${goSite.baseUrl}/#person`,
+      name: goSite.author,
+      url: `${goSite.baseUrl}/`,
+      knowsAbout: ['Vibe Coding', 'Systems Architecture', 'Self-Hosting'],
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${goSite.baseUrl}/#website`,
+      name: goSite.domain,
+      url: `${goSite.baseUrl}/`,
+      inLanguage: goSite.lang,
+      author: { '@id': `${goSite.baseUrl}/#person` },
+    },
+    {
+      '@type': 'WebPage',
+      name: goSite.title,
+      description: goSite.description,
+      url: canonical,
+      inLanguage: goSite.lang,
+      isPartOf: { '@id': `${goSite.baseUrl}/#website` },
+      about: { '@id': `${goSite.baseUrl}/#person` },
+    },
+  ],
+};
+
+const jsonLdStr = JSON.stringify(jsonLd).replace(/<\//g, '<\\/');
+const payloadJson = JSON.stringify(goBoardPayload).replace(/<\//g, '<\\/');
+---
+<!DOCTYPE html>
+<html lang={goSite.lang}>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{goSite.title}</title>
+  <meta name="description" content={goSite.description} />
+  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1" />
+  <link rel="canonical" href={canonical} />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content={goSite.title} />
+  <meta property="og:description" content={goSite.description} />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:image" content={goSite.ogImage} />
+  <meta property="og:site_name" content={goSite.domain} />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content={goSite.title} />
+  <meta name="twitter:description" content={goSite.description} />
+  <meta name="twitter:image" content={goSite.ogImage} />
+  <script is:inline type="application/ld+json" set:html={jsonLdStr} />
+  <link rel="stylesheet" href="/assets/go-board.css" />
+</head>
+<body>
+  <script is:inline>
+    document.documentElement.classList.add("board-live");
+    window.addEventListener("error", function () {
+      if (!window.__boardReady) document.documentElement.classList.remove("board-live");
+    });
+  </script>
+  <div class="board">
+    <header class="top-bar">
+      <button id="brand-reset" class="brand" type="button" aria-label={goSite.title}>
+        <span class="brand-seal" aria-hidden="true">{goSite.seal}</span>
+        <span>{goSite.code}</span>
+      </button>
+      <div class="top-actions">
+        <button id="sound-toggle" class="pill-link" type="button" aria-pressed="false">{goSite.soundOff}</button>
+        <button id="plain-toggle" class="pill-link" type="button" aria-pressed="false">{goSite.plainHint}</button>
+        <a class="pill-link" href={goSite.returnPath}>{goSite.returnLabel}</a>
+      </div>
+    </header>
+
+    <canvas id="c" aria-hidden="true"></canvas>
+    <canvas id="hud" aria-hidden="true"></canvas>
+
+    <nav id="stones-nav" class="stones-nav" aria-label={goSite.navLabel}>
+      {
+        goStones.map((stone) => (
+          <button type="button" data-stone={stone.id}>
+            {stone.seal} · {stone.title}
+          </button>
+        ))
+      }
+    </nav>
+
+    <aside id="panel" class="panel" role="region" aria-live="polite" tabindex="-1">
+      <div class="panel-view">
+        <div class="panel-head">
+          <span id="panel-seal" class="stone-seal"></span>
+          <span id="panel-coord" class="stone-coord"></span>
+          <span id="panel-status" class="stone-status" hidden></span>
+        </div>
+        <h2 id="panel-title" class="panel-title"></h2>
+        <p id="panel-body" class="panel-body"></p>
+        <div id="panel-tags" class="tags" hidden></div>
+        <ul id="panel-list" class="panel-list" hidden></ul>
+        <div class="panel-actions">
+          <button id="panel-back" class="back-btn" type="button">← {goSite.backButton}</button>
+        </div>
+      </div>
+
+      <article id="article-reader" class="article-reader" tabindex="-1">
+        <div class="article-meta">
+          <button id="article-back" class="back-btn" type="button">← {goSite.backButton}</button>
+          <time id="article-date" class="article-date"></time>
+        </div>
+        <h1 id="article-title"></h1>
+        <div id="article-body" class="article-prose"></div>
+      </article>
+      <p id="sr-status" class="sr-only" aria-live="polite"></p>
+    </aside>
+
+    <div id="hint-bar" class="hint-bar">{goSite.dragHint}</div>
+
+    <main class="sections">
+      <h1 class="sr-only">{goSite.title}</h1>
+      <p class="stone-coord">{goSite.tagline}</p>
+      {
+        goStones.map((stone) => (
+          <section data-stone={stone.id}>
+            <h2>
+              <span class="stone-seal">{stone.seal}</span> {stone.title}
+            </h2>
+            <p>{stone.body}</p>
+            {(stone.isArticles || stone.links.length > 0) && (
+              <ul>
+                {stone.isArticles &&
+                  goArchiveArticles.map((art) => (
+                    <li>
+                      <a href={art.url}>{art.title}</a> <span>({art.date})</span>
+                    </li>
+                  ))}
+                {stone.links.map((ln) => (
+                  <li>
+                    <a
+                      href={ln.href}
+                      target={ln.external ? '_blank' : undefined}
+                      rel={ln.external ? 'noopener noreferrer' : undefined}
+                    >
+                      {ln.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ))
+      }
+    </main>
+  </div>
+
+  <script is:inline id="board-data" type="application/json" set:html={payloadJson} />
+  <script is:inline type="module" src="/assets/board.js" onerror="document.documentElement.classList.remove('board-live')"></script>
+</body>
+</html>

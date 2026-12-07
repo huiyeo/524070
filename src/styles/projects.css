@@ -1,0 +1,46 @@
+/* ============================================================
+   PROJECT PAGE SPECS & LAYOUT EXTENSIONS
+   ============================================================ */
+.project-specs {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border-inner);
+}
+
+@media (max-width: 720px) {
+  .project-specs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.spec-item {
+  min-width: 0;
+}
+
+.spec-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  color: var(--ink-muted);
+  margin-bottom: 5px;
+}
+
+.spec-val {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--ink-primary);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.spec-link {
+  display: inline-block;
+  margin-left: 8px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
