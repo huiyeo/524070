@@ -28,6 +28,8 @@ jobs:
             python3 -m playwright install chromium
           fi
       - name: Run checks, Astro build, and test suite
+        env:
+          REQUIRE_SEAM2: "1"
         run: ./scripts/check.sh
 
   deploy:

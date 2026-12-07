@@ -5,10 +5,14 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT}"
 
 echo "[1/5] Checking shell script syntax..."
-bash -n scripts/check.sh scripts/setup-cloudflare-deploy.sh
+bash -n scripts/check.sh scripts/setup-cloudflare-deploy.sh .githooks/pre-commit
 
-echo "[2/5] Checking JS syntax..."
+echo "[2/5] Checking JS & MJS syntax..."
 node --check public/assets/board.js
+node --check astro.config.mjs
+for plugin in src/plugins/*.mjs; do
+  node --check "${plugin}"
+done
 
 echo "[3/5] Checking GLSL safety, JS/GLSL constant parity, and GitHub workflow guards..."
 python3 - <<'PY'
@@ -82,4 +86,15 @@ echo "[4/5] Running Astro type check and static build..."
 npm run check && npm run build
 
 echo "[5/5] Running Seam 1 + Seam 2 test suite..."
+if [[ -n "${CI:-}" || "${REQUIRE_SEAM2:-0}" == "1" ]]; then
+  python3 - <<'PY'
+from tests.astro_test_helpers import CHROME_BIN, HAS_PLAYWRIGHT
+
+if not HAS_PLAYWRIGHT or not CHROME_BIN:
+    raise SystemExit(
+        f"Seam 2 browser E2E required (CI/REQUIRE_SEAM2), but missing tooling: "
+        f"HAS_PLAYWRIGHT={HAS_PLAYWRIGHT}, CHROME_BIN={CHROME_BIN!r}"
+    )
+PY
+fi
 ASTRO_TEST_DIST="${ROOT}/dist" python3 -m unittest discover -s tests -v

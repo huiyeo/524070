@@ -393,6 +393,74 @@ class TestAstroHomeBrowserSeam(unittest.TestCase):
             for st in stone_styles:
                 self.assertEqual(st["opacity"], "1")
                 self.assertEqual(st["transform"], "none")
+
+            def parse_seconds(token: str) -> float:
+                token = token.strip()
+                if token.endswith("ms"):
+                    return float(token[:-2]) / 1000.0
+                if token.endswith("s"):
+                    return float(token[:-1])
+                raise AssertionError(f"Unexpected CSS duration token: {token!r}")
+
+            def assert_zero_motion(selectors: list[str], route_label: str) -> None:
+                results = page.evaluate(
+                    """(sels) => sels.map((sel) => {
+                        const el = document.querySelector(sel);
+                        if (!el) return { sel, found: false };
+                        const cs = getComputedStyle(el);
+                        return {
+                            sel,
+                            found: true,
+                            transitionDuration: cs.transitionDuration,
+                            animationDuration: cs.animationDuration,
+                        };
+                    })""",
+                    selectors,
+                )
+                for item in results:
+                    self.assertTrue(item["found"], f"{route_label}: missing selector {item['sel']}")
+                    for prop in ("transitionDuration", "animationDuration"):
+                        durations = [parse_seconds(part) for part in item[prop].split(",")]
+                        self.assertTrue(
+                            all(d <= 0.001 for d in durations),
+                            f"{route_label}: {item['sel']} has non-zero {prop}={item[prop]!r} under reduced motion",
+                        )
+
+            assert_zero_motion(
+                [
+                    ".stone-card",
+                    ".bamboo-slat",
+                    ".bamboo-slat.is-open .slat-open",
+                    ".slat-link",
+                    ".culm-node-item",
+                    "#go-board-egg",
+                    ".hero-svg-line path",
+                ],
+                "home",
+            )
+
+            page.goto(f"{self.base_url}/articles/bamboo-home-notes/", wait_until="networkidle")
+            assert_zero_motion(
+                [
+                    ".back-grove",
+                    ".back-arrow",
+                    ".toc-item",
+                    ".pager-card",
+                ],
+                "article",
+            )
+
+            page.goto(f"{self.base_url}/go/", wait_until="networkidle")
+            assert_zero_motion(
+                [
+                    "#panel",
+                    ".hint-bar",
+                    ".brand-seal",
+                    ".pill-link",
+                    ".back-btn",
+                ],
+                "go",
+            )
             self.assertEqual(errors, [])
         finally:
             context.close()
