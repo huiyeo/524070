@@ -1,3 +1,5 @@
+import { site } from './site';
+
 export interface GoStoneLink {
   readonly label: string;
   readonly href: string;
@@ -41,8 +43,6 @@ export interface GoBoardPayload {
   readonly stones: readonly GoStone[];
   readonly articles: readonly GoArchiveArticle[];
 }
-
-import { site } from './site';
 
 export const goSite = {
   domain: site.domain,
