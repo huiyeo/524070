@@ -5,17 +5,16 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import functools
-import http.server
-import shutil
-import subprocess
 import sys
 import tempfile
-import threading
 from pathlib import Path
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tests.astro_test_helpers import CHROME_BIN, build_astro, start_static_server
 
 OUTPUT_NAMES = (
     "home_desktop.png",
@@ -28,26 +27,6 @@ OUTPUT_NAMES = (
     "go_desktop.png",
     "go_reader.png",
 )
-
-
-class _QuietHandler(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, format: str, *args: object) -> None:
-        return
-
-
-def _build_astro(out_dir: Path) -> Path:
-    proc = subprocess.run(
-        ["npx", "--no-install", "astro", "build", "--outDir", str(out_dir)],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if proc.returncode != 0:
-        raise RuntimeError(
-            f"astro build failed (exit {proc.returncode}):\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
-        )
-    return out_dir
 
 
 def _attach_listeners(page, base_url: str, errors: list[str], label: str, offline: bool) -> None:
@@ -124,9 +103,9 @@ def main() -> int:
         print("Playwright is not installed.", file=sys.stderr)
         return 1
 
-    chrome = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
+    chrome = CHROME_BIN
     if not chrome:
-        print("Chrome/Chromium not found on PATH.", file=sys.stderr)
+        print("Chrome/Chromium not found on PATH or Playwright cache.", file=sys.stderr)
         return 1
 
     out_dir = Path(args.out)
@@ -141,15 +120,9 @@ def main() -> int:
                 return 1
         else:
             tmp = stack.enter_context(tempfile.TemporaryDirectory(prefix="524070-visual-"))
-            dist_dir = _build_astro(Path(tmp) / "dist")
+            dist_dir = build_astro(Path(tmp) / "dist")
 
-        server = http.server.ThreadingHTTPServer(
-            ("127.0.0.1", 0),
-            functools.partial(_QuietHandler, directory=str(dist_dir)),
-        )
-        port = server.server_address[1]
-        base_url = f"http://127.0.0.1:{port}"
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        server, base_url = start_static_server(dist_dir)
         stack.callback(server.server_close)
         stack.callback(server.shutdown)
 

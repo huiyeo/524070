@@ -5,39 +5,18 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import functools
-import http.server
 import json
-import shutil
 import statistics
-import subprocess
 import sys
 import tempfile
-import threading
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-
-class _QuietHandler(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, format: str, *args: object) -> None:
-        return
-
-
-def _build_astro(out_dir: Path) -> Path:
-    proc = subprocess.run(
-        ["npx", "--no-install", "astro", "build", "--outDir", str(out_dir)],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if proc.returncode != 0:
-        raise RuntimeError(
-            f"astro build failed (exit {proc.returncode}):\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
-        )
-    return out_dir
+from tests.astro_test_helpers import CHROME_BIN, build_astro, start_static_server
 
 
 def _summarize(deltas: list[float]) -> dict[str, float]:
@@ -98,9 +77,9 @@ def main() -> int:
         print("Playwright is not installed.", file=sys.stderr)
         return 1
 
-    chrome = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
+    chrome = CHROME_BIN
     if not chrome:
-        print("Chrome/Chromium not found on PATH.", file=sys.stderr)
+        print("Chrome/Chromium not found on PATH or Playwright cache.", file=sys.stderr)
         return 1
 
     with contextlib.ExitStack() as stack:
@@ -111,14 +90,9 @@ def main() -> int:
                 return 1
         else:
             tmp = stack.enter_context(tempfile.TemporaryDirectory(prefix="524070-perf-"))
-            dist_dir = _build_astro(Path(tmp) / "dist")
+            dist_dir = build_astro(Path(tmp) / "dist")
 
-        server = http.server.ThreadingHTTPServer(
-            ("127.0.0.1", 0),
-            functools.partial(_QuietHandler, directory=str(dist_dir)),
-        )
-        port = server.server_address[1]
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        server, base_url = start_static_server(dist_dir)
         stack.callback(server.server_close)
         stack.callback(server.shutdown)
 
@@ -143,7 +117,7 @@ def main() -> int:
                 cdp.send("Performance.enable")
 
                 t0 = time.perf_counter()
-                page.goto(f"http://127.0.0.1:{port}/go/", wait_until="domcontentloaded")
+                page.goto(f"{base_url}/go/", wait_until="domcontentloaded")
                 page.wait_for_function("() => window.__boardReady === true", polling=100, timeout=15000)
                 boot_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 

@@ -42,13 +42,15 @@ export interface GoBoardPayload {
   readonly articles: readonly GoArchiveArticle[];
 }
 
+import { site } from './site';
+
 export const goSite = {
-  domain: '524070.xyz',
-  baseUrl: 'https://524070.xyz',
+  domain: site.domain,
+  baseUrl: site.baseUrl,
   path: '/go/' as const,
   code: '524070',
   seal: '弈',
-  author: 'huiyeo',
+  author: site.author,
   lang: 'zh-CN',
   title: '524070 · 玻璃苔庭',
   description:
@@ -63,7 +65,7 @@ export const goSite = {
   soundOn: '声 · 开',
   returnLabel: '回到竹林',
   returnPath: '/',
-  ogImage: 'https://524070.xyz/og-go.png',
+  ogImage: `${site.baseUrl}/og-go.png`,
 } as const;
 
 export const goStones: readonly GoStone[] = [
