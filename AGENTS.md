@@ -14,6 +14,10 @@ Issues 存放在 GitHub Issues（`huiyeo/524070`），通过 `gh` CLI 读写。S
 
 Single-context：repo 根目录一个 `GLOSSARY.md` + `docs/adr/`（按需懒创建）。See `docs/agents/domain.md`.
 
+### Coding standards
+
+注释与 workaround 规范（仅在编写代码或执行 `/code-review` Standards 轴前按需读取）。See `docs/agents/coding-standards.md`.
+
 ## Verification
 
 - Code, content, build, or shader changes: run `./scripts/check.sh` (runs shell/JS/MJS syntax checks, `/go/` GLSL safety & constant parity, workflow checkout guard, `npm run check && npm run build`, and Seam 1/Seam 2 tests; fails loudly if Playwright/Chrome is missing when `CI` or `REQUIRE_SEAM2=1` is set).
