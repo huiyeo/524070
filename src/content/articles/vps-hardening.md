@@ -3,7 +3,6 @@ title: "从零到公网：一台轻量 VPS 的安全加固与源站隐身"
 date: "2026-12-01"
 category: "INFRA · 基建"
 summary: "在写下第一行网站代码之前，先用最小权限、源站隐身与分层网关为 2.4G 轻量主机筑牢底座。"
-order: 3
 readingTime: "约 3 分钟"
 ---
 

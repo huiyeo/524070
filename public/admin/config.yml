@@ -1,0 +1,94 @@
+backend:
+  name: github
+  repo: huiyeo/524070
+  branch: main
+  commit_messages:
+    create: 'content: 新增 {{collection}}「{{slug}}」'
+    update: 'content: 更新 {{collection}}「{{slug}}」'
+    delete: 'content: 删除 {{collection}}「{{slug}}」'
+    uploadMedia: 'content(media): 上传 {{path}}'
+    deleteMedia: 'content(media): 删除 {{path}}'
+
+site_url: https://524070.xyz
+display_url: https://524070.xyz
+logo:
+  src: /favicon.svg
+
+media_folder: public/images/uploads
+public_folder: /images/uploads
+
+slug:
+  encoding: ascii
+  clean_accents: true
+
+collections:
+  - name: articles
+    label: 文章
+    label_singular: 文章
+    description: 首页「拔节」随笔。未置顶的文章按日期倒序排列；勾选「草稿」后不会出现在网站与 RSS 中。
+    folder: src/content/articles
+    extension: md
+    format: frontmatter
+    create: true
+    delete: true
+    slug:
+      editable: true
+    preview_path: /articles/{{slug}}/
+    summary: '{{title}} · {{date}}{{draft | ternary(" · 草稿", "")}}'
+    sortable_fields: [date, title]
+    fields:
+      - { name: title, label: 标题, widget: string }
+      - name: date
+        label: 日期
+        widget: datetime
+        format: YYYY-MM-DD
+        date_format: YYYY-MM-DD
+        time_format: false
+        default: '{{now}}'
+      - { name: category, label: 分类, widget: string, hint: '例：ARCHITECTURE · 架构' }
+      - { name: summary, label: 摘要, widget: text, hint: 显示在首页拔节与 RSS 中 }
+      - { name: readingTime, label: 阅读时长, widget: string, required: false, hint: '例：约 5 分钟' }
+      - name: order
+        label: 置顶序号
+        widget: number
+        value_type: int
+        min: 1
+        required: false
+        hint: 留空即按日期倒序；填写后置顶，数字越小越靠前
+      - { name: draft, label: 草稿, widget: boolean, default: false, required: false }
+      - { name: body, label: 正文, widget: markdown, hint: '标准 Markdown 脚注（[^1]）会自动转换为竹叶边注' }
+
+  - name: projects
+    label: 项目（竹简）
+    label_singular: 项目
+    description: 首页「竹简」作品与独立项目页。未置顶的项目按年份倒序排列。
+    folder: src/content/projects
+    extension: md
+    format: frontmatter
+    create: true
+    delete: true
+    slug:
+      editable: true
+    preview_path: /projects/{{slug}}/
+    summary: '{{title}} · {{year}}{{draft | ternary(" · 草稿", "")}}'
+    sortable_fields: [year, title]
+    fields:
+      - { name: title, label: 标题, widget: string }
+      - { name: subtitle, label: 副标题, widget: string }
+      - { name: foldedTitle, label: 竹简合拢标题, widget: string, pattern: ['^.{1,6}$', '最多 6 个字'], hint: 竹简合拢时竖排显示的短标题，建议 4 个字 }
+      - { name: summary, label: 摘要, widget: text, hint: 显示在竹简展开面板中 }
+      - { name: year, label: 年份, widget: string, pattern: ['^\d{4}$', '请填写四位年份'] }
+      - { name: role, label: 角色, widget: string, hint: '例：设计 · 开发' }
+      - { name: stack, label: 技术栈, widget: string, hint: '例：Astro · CSS · Cloudflare Workers' }
+      - { name: status, label: 状态, widget: string, hint: '例：运行中' }
+      - { name: linkUrl, label: 外部链接, widget: string, required: false }
+      - { name: linkLabel, label: 链接文字, widget: string, required: false }
+      - name: order
+        label: 置顶序号
+        widget: number
+        value_type: int
+        min: 1
+        required: false
+        hint: 留空即按年份倒序；填写后置顶，数字越小越靠前
+      - { name: draft, label: 草稿, widget: boolean, default: false, required: false }
+      - { name: body, label: 正文, widget: markdown }

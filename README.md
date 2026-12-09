@@ -16,13 +16,17 @@
 │   ├── content/
 │   │   ├── articles/             # 中文 Markdown 文章（标准脚注构建期转为竹叶边注）
 │   │   └── projects/             # 独立项目详情 Markdown 内容集合
-│   ├── data/                     # 站点配置、竹简索引与 /go/ v1 归档数据
+│   ├── data/                     # 站点配置、内容查询（草稿过滤与置顶排序）、竹简占位与 /go/ v1 归档数据
 │   ├── components/               # 竹林首屏、步阶、竹简、拔节、竹笋彩蛋、竹节目录与边注组件
 │   ├── layouts/                  # 主站基础布局与字体分发
 │   ├── pages/                    # /、/articles/[slug]/、/projects/[slug]/、/go/、/en/、/rss.xml
 │   ├── plugins/                  # Rehype 插件（脚注转竹叶边注、代码块高亮与复制头）
 │   └── styles/                   # 竹林浅绿令牌、首页与阅读页样式
 ├── public/
+│   ├── admin/
+│   │   ├── index.html            # 内容发布页（Sveltia CMS 外壳，锁定版本 + SRI）
+│   │   └── config.yml            # CMS 集合与字段配置（须与 src/content.config.ts 一一对应）
+│   ├── images/uploads/           # 内容发布页上传的文章 / 项目配图
 │   ├── assets/
 │   │   ├── board.js              # /go/ WebGL 离屏周期烘焙 + 玻璃苔庭与围棋交互引擎
 │   │   └── go-board.css          # /go/ 玻璃苔庭暗室磨砂样式与静阅降级布局
@@ -31,7 +35,7 @@
 │   ├── og-go.png                 # /go/ 独立 1200×630 OG 封面图
 │   └── robots.txt
 ├── docs/
-│   ├── adr/                      # 架构决策记录（ADR-0001 ~ ADR-0005）
+│   ├── adr/                      # 架构决策记录（ADR-0001 ~ ADR-0006）
 │   └── archive/en-articles/      # 历史英文文章归档（不参与公开路由构建）
 ├── scripts/
 │   ├── check.sh                  # 统一校验入口（Shell/JS/GLSL/CI 守卫 + Astro 检查构建 + 全量测试）
@@ -80,3 +84,16 @@
 ```bash
 ./scripts/setup-cloudflare-deploy.sh
 ```
+
+## 内容发布页（`/admin/`）
+
+站主可直接在 <https://524070.xyz/admin/> 撰写和管理**文章**与**项目（竹简）**，无需本地环境（见 `docs/adr/0006`）：
+
+1. **首次登录**：在 GitHub → Settings → Developer settings → *Fine-grained personal access tokens* 生成一个 Token：
+   - Repository access 选 **Only select repositories → `huiyeo/524070`**；
+   - Permissions → Repository permissions → **Contents: Read and write**；
+   - 回到 `/admin/`，点击 **Sign In Using Access Token** 粘贴即可，浏览器会记住登录状态（「Sign In with GitHub」需要另行部署 OAuth 中转，当前未启用）。
+2. **写作与发布**：新建条目时在 **Slug** 栏填写网址名（只用小写英文、数字和短横线，即 `/articles/<网址名>/`）；正文支持标准 Markdown，脚注会自动转为竹叶边注；插入的图片保存至 `public/images/uploads/`。点击发布即向 `main` 提交一次 commit，CI 校验通过后几分钟内自动上线。
+3. **草稿与排序**：勾选「草稿」可先存入仓库而不公开；「置顶序号」留空时文章按日期、项目按年份倒序排列，填写后置顶（数字越小越靠前）。
+
+> 本地调试后台：`npm run build && npm run preview` 后打开 `http://localhost:4321/admin/`（登录后读写的仍是 GitHub 上的仓库）。

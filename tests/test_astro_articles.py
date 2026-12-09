@@ -19,8 +19,8 @@ from astro_test_helpers import (  # noqa: E402
 
 EXPECTED_ARTICLE_SLUGS = (
     "bamboo-home-notes",
-    "why-static-go",
     "vps-hardening",
+    "why-static-go",
 )
 
 
@@ -169,10 +169,10 @@ class TestAstroArticlesBuildSeam(unittest.TestCase):
             ):
                 self.assertNotIn(banned, html, f"Found banned string '{banned}' in /articles/{slug}/")
 
-        # Middle article must have both prev and next links
-        mid_html = all_pages["why-static-go"]
+        # Middle article (newest-first, same-day ties by slug) must have both prev and next links
+        mid_html = all_pages["vps-hardening"]
         self.assertIn('href="/articles/bamboo-home-notes/"', mid_html)
-        self.assertIn('href="/articles/vps-hardening/"', mid_html)
+        self.assertIn('href="/articles/why-static-go/"', mid_html)
 
         # Reduced-motion CSS specificity covers reading animations
         css_bundle = "\n".join(

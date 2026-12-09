@@ -1,6 +1,6 @@
 ---
-import { getCollection } from 'astro:content';
-import { slatSpecs } from '../data/slats';
+import { getPublishedProjects } from '../data/content';
+import { projectSlatCtaLabel, trailingWipSlats } from '../data/slats';
 import '../styles/slats.css';
 
 interface ResolvedBambooSlat {
@@ -17,42 +17,29 @@ interface ResolvedBambooSlat {
   readonly wipLabel?: string;
 }
 
-const projects = await getCollection('projects');
-const projectsById = new Map(projects.map((entry) => [entry.id, entry]));
+const slatNum = (idx: number): string => String(idx + 1).padStart(2, '0');
 
-const slats: readonly ResolvedBambooSlat[] = slatSpecs.map((spec) => {
-  if (spec.kind === 'wip') {
-    return {
-      id: spec.id,
-      num: spec.num,
-      foldedTitle: spec.foldedTitle,
-      meta: spec.meta,
-      badge: spec.badge,
-      title: spec.title,
-      description: spec.description,
-      footNote: spec.footNote,
-      wipLabel: spec.wipLabel,
-    };
-  }
+const projects = await getPublishedProjects();
 
-  const entry = projectsById.get(spec.projectId);
-  if (!entry) {
-    throw new Error(`Missing project content entry for bamboo slat: ${spec.projectId}`);
-  }
+const projectSlats: ResolvedBambooSlat[] = projects.map((entry, idx) => ({
+  id: entry.id,
+  num: slatNum(idx),
+  foldedTitle: entry.data.foldedTitle,
+  meta: `SLAT ${slatNum(idx)} · ${entry.data.year}`,
+  badge: entry.data.status,
+  title: entry.data.title,
+  description: entry.data.summary,
+  footNote: entry.data.stack,
+  href: `/projects/${entry.id}/`,
+  ctaLabel: projectSlatCtaLabel,
+}));
 
-  return {
-    id: entry.id,
-    num: spec.num,
-    foldedTitle: spec.foldedTitle,
-    meta: `SLAT ${spec.num} · ${entry.data.year}`,
-    badge: entry.data.status,
-    title: entry.data.title,
-    description: entry.data.summary,
-    footNote: entry.data.stack,
-    href: `/projects/${entry.id}/`,
-    ctaLabel: spec.ctaLabel,
-  };
+const wipSlats: ResolvedBambooSlat[] = trailingWipSlats.map((spec, wipIdx) => {
+  const num = slatNum(projects.length + wipIdx);
+  return { ...spec, num, meta: `SLAT ${num} · WIP` };
 });
+
+const slats: readonly ResolvedBambooSlat[] = [...projectSlats, ...wipSlats];
 ---
 <section id="works" class="works-section">
   <div class="works-head-row">

@@ -1,17 +1,6 @@
-export interface ProjectSlatSpec {
-  readonly kind: 'project';
-  readonly projectId: string;
-  readonly num: string;
-  readonly foldedTitle: string;
-  readonly ctaLabel: string;
-}
-
 export interface WipSlatSpec {
-  readonly kind: 'wip';
   readonly id: string;
-  readonly num: string;
   readonly foldedTitle: string;
-  readonly meta: string;
   readonly badge: string;
   readonly title: string;
   readonly description: string;
@@ -19,29 +8,12 @@ export interface WipSlatSpec {
   readonly wipLabel: string;
 }
 
-export type SlatSpec = ProjectSlatSpec | WipSlatSpec;
+export const projectSlatCtaLabel = '阅读项目详述 ↗';
 
-export const slatSpecs: readonly SlatSpec[] = [
+export const trailingWipSlats: readonly WipSlatSpec[] = [
   {
-    kind: 'project',
-    projectId: 'site-524070',
-    num: '01',
-    foldedTitle: '站点演进',
-    ctaLabel: '阅读项目详述 ↗',
-  },
-  {
-    kind: 'project',
-    projectId: 'vps-gateway',
-    num: '02',
-    foldedTitle: '安全底座',
-    ctaLabel: '阅读项目详述 ↗',
-  },
-  {
-    kind: 'wip',
     id: 'next-utility',
-    num: '03',
     foldedTitle: '下件工具',
-    meta: 'SLAT 03 · WIP',
     badge: '筹备中',
     title: '筹备中 · 下一件小工具',
     description:
