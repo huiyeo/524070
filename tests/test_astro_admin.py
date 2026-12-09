@@ -26,7 +26,7 @@ def zod_fields(collection: str) -> dict[str, bool]:
     assert block, f"Collection {collection} not found in content.config.ts"
     fields: dict[str, bool] = {}
     for name, chain in re.findall(r"^\s{4}(\w+): (z\..*?),$", block.group(1), re.M):
-        fields[name] = ".optional()" not in chain and ".default(" not in chain
+        fields[name] = not any(tok in chain for tok in (".optional()", ".default()", ".nullish()"))
     return fields
 
 
@@ -90,13 +90,13 @@ class TestDraftsAndOrderingSeam(unittest.TestCase):
 
         articles = site / "src" / "content" / "articles"
         (articles / "fixture-draft.md").write_text(
-            '---\ntitle: "草稿夹具文章"\ndate: "2999-01-01"\ncategory: "TEST"\n'
-            'summary: "不应发布"\ndraft: true\n---\n\n草稿正文。\n',
+            "---\ntitle: 草稿夹具文章\ndate: 2999-01-01\ncategory: TEST\n"
+            "summary: 不应发布\nreadingTime: ''\norder: null\ndraft: true\n---\n\n草稿正文。\n",
             encoding="utf-8",
         )
         (articles / "fixture-newest.md").write_text(
-            '---\ntitle: "最新夹具文章"\ndate: "2999-01-02"\ncategory: "TEST"\n'
-            'summary: "最新"\n---\n\n最新正文。\n',
+            "---\ntitle: 最新夹具文章\ndate: 2999-01-02\ncategory: TEST\n"
+            "summary: 最新\nreadingTime: ''\norder: null\ndraft: false\n---\n\n最新正文。\n",
             encoding="utf-8",
         )
         (articles / "fixture-pinned.md").write_text(
@@ -105,8 +105,9 @@ class TestDraftsAndOrderingSeam(unittest.TestCase):
             encoding="utf-8",
         )
         (site / "src" / "content" / "projects" / "fixture-draft-project.md").write_text(
-            "---\ntitle: '草稿夹具项目'\nsubtitle: '不应发布'\nfoldedTitle: '草稿'\nsummary: '不应发布'\n"
-            "year: '2999'\nrole: 'TEST'\nstack: 'TEST'\nstatus: 'TEST'\ndraft: true\n---\n\n草稿项目正文。\n",
+            "---\ntitle: 草稿夹具项目\nsubtitle: 不应发布\nfoldedTitle: 草稿\nsummary: 不应发布\n"
+            "year: 2999\nrole: TEST\nstack: TEST\nstatus: TEST\nlinkUrl: ''\nlinkLabel: ''\n"
+            "order: null\ndraft: true\n---\n\n草稿项目正文。\n",
             encoding="utf-8",
         )
 
