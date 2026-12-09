@@ -21,5 +21,6 @@ Single-context：repo 根目录一个 `GLOSSARY.md` + `docs/adr/`（按需懒创
 ## Verification
 
 - Code, content, build, or shader changes: run `./scripts/check.sh` (runs shell/JS/MJS syntax checks, `/go/` GLSL safety & constant parity, workflow checkout guard, `npm run check && npm run build`, and Seam 1/Seam 2 tests; fails loudly if Playwright/Chrome is missing when `CI` or `REQUIRE_SEAM2=1` is set).
+- Content schema or `/admin/` CMS changes (`src/content.config.ts`, `public/admin/config.yml`, `@sveltia/cms` version): follow `docs/adr/0006-git-based-cms-admin.md` and verify with `REQUIRE_SEAM2=1 ./scripts/check.sh` (runs CMS field parity, real-YAML fixtures, and Seam 2 Sveltia config validator in `tests/test_astro_admin.py`).
 - Visual, shader, or CSS changes: run `python3 scripts/visual_audit.py --dist dist` (covers Bamboo Grove home/mobile, Bamboo Shoot Egg revealed state, article/project pages, and `/go/`) and visually inspect every generated PNG before concluding.
 - `/go/` shader or rendering perf changes: run `python3 scripts/perf_audit.py --dist dist` to compare before/after `/go/` WebGL frame latency.
