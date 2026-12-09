@@ -1,12 +1,12 @@
 ---
 title: '轻量 VPS 安全底座与网关'
 subtitle: '2.4 GiB 轻量主机的源站隐身、最小权限与 Caddy Unix Socket 模块化网关'
+foldedTitle: '安全底座'
 summary: '为 2 vCPU、2.4 GiB 内存的轻量云主机构建最小攻击面底座：关闭明文入站、仅对 Cloudflare 边缘网段开放 HTTPS、并收口 Caddy 管理面至 Unix Socket。'
 year: '2026'
 role: '架构 · 运维'
 stack: 'Ubuntu · UFW · Caddy · Cloudflare Origin CA'
 status: '稳定运行'
-order: 2
 ---
 
 ## 一、最小权限与网络边界收敛

@@ -3,7 +3,6 @@ title: "为何落子于此：关于极简、纯静态与东方棋局的设计思
 date: "2026-12-01"
 category: "ARCHITECTURE · 架构"
 summary: "为什么第一个对外网站选择零后端纯静态架构，并用玄墨宣纸与围棋落子来组织信息？"
-order: 2
 readingTime: "约 3 分钟"
 ---
 

@@ -1,5 +1,6 @@
 ---
-import { getCollection, render } from 'astro:content';
+import { render } from 'astro:content';
+import { getPublishedProjects } from '../../data/content';
 import type { CollectionEntry } from 'astro:content';
 import ReadingLayout from '../../layouts/ReadingLayout.astro';
 import ProjectSpecs from '../../components/ProjectSpecs.astro';
@@ -8,7 +9,7 @@ import '../../styles/projects.css';
 import { site } from '../../data/site';
 
 export async function getStaticPaths() {
-  const entries = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+  const entries = await getPublishedProjects();
   return entries.map((project) => ({
     params: { slug: project.id },
     props: { project },

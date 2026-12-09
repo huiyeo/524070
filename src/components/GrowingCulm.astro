@@ -1,7 +1,7 @@
 ---
-import { getCollection } from 'astro:content';
+import { getPublishedArticles } from '../data/content';
 
-const articles = (await getCollection('articles')).sort((a, b) => a.data.order - b.data.order);
+const articles = await getPublishedArticles();
 const CN_NUMS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
 ---
 <section id="notes" class="culm-section">

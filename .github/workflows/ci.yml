@@ -23,7 +23,7 @@ jobs:
         run: npm ci
       - name: Install Playwright and Chromium for Seam 2 E2E
         run: |
-          python3 -m pip install --upgrade playwright
+          python3 -m pip install --upgrade playwright pyyaml
           if ! command -v google-chrome >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1; then
             python3 -m playwright install chromium
           fi

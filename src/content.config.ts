@@ -8,8 +8,9 @@ const articles = defineCollection({
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     category: z.string(),
     summary: z.string(),
-    order: z.number().int().positive(),
+    order: z.number().int().positive().optional(),
     readingTime: z.string().optional(),
+    draft: z.boolean().default(false),
   }),
 });
 
@@ -18,6 +19,7 @@ const projects = defineCollection({
   schema: z.object({
     title: z.string(),
     subtitle: z.string(),
+    foldedTitle: z.string().min(1).max(6),
     summary: z.string(),
     year: z.string(),
     role: z.string(),
@@ -25,7 +27,8 @@ const projects = defineCollection({
     status: z.string(),
     linkUrl: z.string().optional(),
     linkLabel: z.string().optional(),
-    order: z.number().int().positive(),
+    order: z.number().int().positive().optional(),
+    draft: z.boolean().default(false),
   }),
 });
 
