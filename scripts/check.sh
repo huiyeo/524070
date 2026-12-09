@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT}"
+export ASTRO_TELEMETRY_DISABLED=1
 
 echo "[1/5] Checking shell script syntax..."
 bash -n scripts/check.sh scripts/setup-cloudflare-deploy.sh .githooks/pre-commit

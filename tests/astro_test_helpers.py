@@ -53,6 +53,7 @@ def build_astro(out_dir: Path) -> Path:
         capture_output=True,
         text=True,
         check=False,
+        env={**os.environ, "ASTRO_TELEMETRY_DISABLED": "1"},
     )
     if proc.returncode != 0:
         raise AssertionError(
