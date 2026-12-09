@@ -1,7 +1,7 @@
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 
-type Pinnable = { readonly order?: number };
+type Pinnable = { readonly order?: number | null };
 
 function byPinThen<T extends { id: string; data: Pinnable }>(recency: (entry: T) => string) {
   return (a: T, b: T): number =>
