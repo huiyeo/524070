@@ -12,7 +12,14 @@ import yaml
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from astro_test_helpers import ROOT, get_shared_astro_dist  # noqa: E402
+from astro_test_helpers import (  # noqa: E402
+    CHROME_BIN,
+    HAS_PLAYWRIGHT,
+    ROOT,
+    get_shared_astro_dist,
+    start_static_server,
+    sync_playwright,
+)
 
 CMS_CONFIG = ROOT / "public" / "admin" / "config.yml"
 CONTENT_CONFIG = ROOT / "src" / "content.config.ts"
@@ -148,6 +155,53 @@ class TestDraftsAndOrderingSeam(unittest.TestCase):
         rss = (self.dist_dir / "rss.xml").read_text(encoding="utf-8")
         rss_slugs = re.findall(r"<link>https://524070\.xyz/articles/([\w-]+)/</link>", rss)
         self.assertEqual(rss_slugs[:2], ["fixture-pinned", "fixture-newest"])
+
+
+@unittest.skipUnless(
+    HAS_PLAYWRIGHT and CHROME_BIN,
+    "Browser E2E seam requires Playwright and Chrome/Chromium",
+)
+class TestAdminCmsBrowserSeam(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.dist_dir = get_shared_astro_dist()
+        cls.server, cls.base_url = start_static_server(cls.dist_dir)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def test_sveltia_cms_validates_config_and_renders_login_screen(self) -> None:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=CHROME_BIN)
+            try:
+                page = browser.new_page(viewport={"width": 1280, "height": 800})
+                errors: list[str] = []
+                page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
+                page.on(
+                    "console",
+                    lambda m: errors.append(f"console.{m.type}: {m.text}")
+                    if m.type == "error"
+                    else None,
+                )
+                page.route("https://api.github.com/**", lambda r: r.abort())
+                page.route(
+                    "https://cdn.jsdelivr.net/fontsource/**",
+                    lambda r: r.fulfill(status=200, content_type="text/css", body=""),
+                )
+
+                page.goto(f"{self.base_url}/admin/", wait_until="domcontentloaded")
+                page.wait_for_function(
+                    "() => /Sign In Using Access Token|There are errors in the CMS configuration/.test(document.body.innerText)",
+                    timeout=20000,
+                )
+                body_text = page.inner_text("body")
+                self.assertNotIn("There are errors in the CMS configuration", body_text)
+                self.assertIn("Sign In Using Access Token", body_text)
+                self.assertEqual(errors, [], f"Unexpected /admin/ runtime errors: {errors}")
+            finally:
+                browser.close()
 
 
 if __name__ == "__main__":
