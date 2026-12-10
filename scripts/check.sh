@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT}"
 export ASTRO_TELEMETRY_DISABLED=1
+PYTHON="${PYTHON:-python3}"
 
 echo "[1/5] Checking shell script syntax..."
 bash -n scripts/check.sh scripts/setup-cloudflare-deploy.sh .githooks/pre-commit
@@ -16,7 +17,7 @@ for plugin in src/plugins/*.mjs src/admin/*.mjs; do
 done
 
 echo "[3/5] Checking GLSL safety, JS/GLSL constant parity, and GitHub workflow guards..."
-python3 - <<'PY'
+"${PYTHON}" - <<'PY'
 import re
 from pathlib import Path
 
@@ -88,14 +89,15 @@ npm run check && npm run build
 
 echo "[5/5] Running Seam 1 + Seam 2 test suite..."
 if [[ -n "${CI:-}" || "${REQUIRE_SEAM2:-0}" == "1" ]]; then
-  python3 - <<'PY'
+  "${PYTHON}" - <<'PY'
 from tests.astro_test_helpers import CHROME_BIN, HAS_PLAYWRIGHT
 
 if not HAS_PLAYWRIGHT or not CHROME_BIN:
     raise SystemExit(
         f"Seam 2 browser E2E required (CI/REQUIRE_SEAM2), but missing tooling: "
-        f"HAS_PLAYWRIGHT={HAS_PLAYWRIGHT}, CHROME_BIN={CHROME_BIN!r}"
+        f"HAS_PLAYWRIGHT={HAS_PLAYWRIGHT}, CHROME_BIN={CHROME_BIN!r} "
+        f"(pass PYTHON=/path/to/venv/bin/python if Playwright lives in a virtualenv)"
     )
 PY
 fi
-ASTRO_TEST_DIST="${ROOT}/dist" python3 -m unittest discover -s tests -v
+ASTRO_TEST_DIST="${ROOT}/dist" "${PYTHON}" -m unittest discover -s tests -v

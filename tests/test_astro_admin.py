@@ -145,10 +145,24 @@ class TestAdminCmsSeam(unittest.TestCase):
                 )
             ]
 
+        def extract_nav(html: str) -> str:
+            m = re.search(r'<div class="nav-bar">(.*?)</div>\s*</div>\s*</header>', html, re.S)
+            assert m, "Missing .nav-bar"
+            return norm(m.group(1))
+
+        def extract_hero_parts(html: str) -> tuple[str, str, str]:
+            meta = re.search(r'<div class="article-meta font-mono">(.*?)</div>', html, re.S)
+            title = re.search(r'<h1 class="article-title font-serif">(.*?)</h1>', html, re.S)
+            subtitle = re.search(r'<p class="article-subtitle">(.*?)</p>', html, re.S)
+            assert meta and title and subtitle, "Missing .article-hero elements"
+            return (norm(meta.group(1)), norm(title.group(1)), norm(subtitle.group(1)))
+
         for collection, slug in samples:
             with self.subTest(entry=f"{collection}/{slug}"):
                 built = (self.dist_dir / collection / slug / "index.html").read_text(encoding="utf-8")
                 preview = rendered[f"{collection}/{slug}"]
+                self.assertEqual(extract_nav(preview), extract_nav(built))
+                self.assertEqual(extract_hero_parts(preview), extract_hero_parts(built))
                 self.assertEqual(extract_prose(preview), extract_prose(built))
                 self.assertEqual(extract_toc(preview), extract_toc(built))
                 self.assertEqual(extract_sidenotes(preview), extract_sidenotes(built))
