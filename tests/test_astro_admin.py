@@ -147,10 +147,10 @@ class TestDraftsAndOrderingSeam(unittest.TestCase):
     def test_pinned_first_then_newest_date_first(self) -> None:
         home = (self.dist_dir / "index.html").read_text(encoding="utf-8")
         culm_slugs = list(dict.fromkeys(re.findall(r'href="/articles/([\w-]+)/"', home)))
-        self.assertEqual(
-            culm_slugs[:4],
-            ["fixture-pinned", "fixture-newest", "bamboo-home-notes", "vps-hardening"],
-        )
+        self.assertEqual(culm_slugs[:2], ["fixture-pinned", "fixture-newest"])
+        self.assertIn("bamboo-home-notes", culm_slugs)
+        self.assertIn("vps-hardening", culm_slugs)
+        self.assertLess(culm_slugs.index("bamboo-home-notes"), culm_slugs.index("vps-hardening"))
 
         rss = (self.dist_dir / "rss.xml").read_text(encoding="utf-8")
         rss_slugs = re.findall(r"<link>https://524070\.xyz/articles/([\w-]+)/</link>", rss)

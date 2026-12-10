@@ -1,9 +1,12 @@
 import json
+import math
 import re
 import sys
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+import yaml
 
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -11,17 +14,40 @@ if str(Path(__file__).resolve().parent) not in sys.path:
 from astro_test_helpers import (  # noqa: E402
     CHROME_BIN,
     HAS_PLAYWRIGHT,
+    ROOT,
     attach_strict_listeners,
     get_shared_astro_dist,
     start_static_server,
     sync_playwright,
 )
 
-EXPECTED_ARTICLE_SLUGS = (
-    "bamboo-home-notes",
-    "vps-hardening",
-    "why-static-go",
-)
+
+def _load_published_articles() -> list[dict]:
+    articles: list[dict] = []
+    for md_path in sorted((ROOT / "src" / "content" / "articles").glob("*.md")):
+        text = md_path.read_text(encoding="utf-8")
+        match = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.S)
+        meta = yaml.safe_load(match.group(1)) if match else {}
+        if meta.get("draft"):
+            continue
+        date_val = meta.get("date", "")
+        date_str = date_val.isoformat()[:10] if hasattr(date_val, "isoformat") else str(date_val)
+        articles.append(
+            {
+                "slug": md_path.stem,
+                "title": str(meta.get("title", "")),
+                "date": date_str,
+                "order": meta.get("order"),
+            }
+        )
+    articles.sort(key=lambda a: a["slug"])
+    articles.sort(key=lambda a: a["date"], reverse=True)
+    articles.sort(key=lambda a: a["order"] if a["order"] is not None else math.inf)
+    return articles
+
+
+PUBLISHED_ARTICLES = _load_published_articles()
+EXPECTED_ARTICLE_SLUGS = tuple(a["slug"] for a in PUBLISHED_ARTICLES)
 
 
 class TestAstroArticlesBuildSeam(unittest.TestCase):
@@ -57,7 +83,7 @@ class TestAstroArticlesBuildSeam(unittest.TestCase):
         channel = rss_root.find("channel")
         self.assertIsNotNone(channel)
         items = channel.findall("item")
-        self.assertEqual(len(items), 3)
+        self.assertEqual(len(items), len(EXPECTED_ARTICLE_SLUGS))
         links = {item.findtext("link") for item in items}
         self.assertEqual(
             links,
@@ -169,10 +195,13 @@ class TestAstroArticlesBuildSeam(unittest.TestCase):
             ):
                 self.assertNotIn(banned, html, f"Found banned string '{banned}' in /articles/{slug}/")
 
-        # Middle article (newest-first, same-day ties by slug) must have both prev and next links
-        mid_html = all_pages["vps-hardening"]
-        self.assertIn('href="/articles/bamboo-home-notes/"', mid_html)
-        self.assertIn('href="/articles/why-static-go/"', mid_html)
+        # Middle article must have both prev and next links matching published order
+        if len(EXPECTED_ARTICLE_SLUGS) >= 3:
+            mid_idx = len(EXPECTED_ARTICLE_SLUGS) // 2
+            mid_slug = EXPECTED_ARTICLE_SLUGS[mid_idx]
+            mid_html = all_pages[mid_slug]
+            self.assertIn(f'href="/articles/{EXPECTED_ARTICLE_SLUGS[mid_idx - 1]}/"', mid_html)
+            self.assertIn(f'href="/articles/{EXPECTED_ARTICLE_SLUGS[mid_idx + 1]}/"', mid_html)
 
         # Reduced-motion CSS specificity covers reading animations
         css_bundle = "\n".join(
@@ -224,7 +253,10 @@ class TestAstroArticlesBuildSeam(unittest.TestCase):
 
         self.assertIn('id="culm-timeline"', home_html)
         self.assertIn('id="culm-fill"', home_html)
-        self.assertEqual(len(re.findall(r'<article[^>]*class="[^"]*\bculm-node-item\b', home_html)), 3)
+        self.assertEqual(
+            len(re.findall(r'<article[^>]*class="[^"]*\bculm-node-item\b', home_html)),
+            len(EXPECTED_ARTICLE_SLUGS),
+        )
         for slug in EXPECTED_ARTICLE_SLUGS:
             self.assertIn(f'href="/articles/{slug}/"', home_html)
 
@@ -302,11 +334,12 @@ class TestAstroArticlesBrowserSeam(unittest.TestCase):
             initial_sprouted = page.locator("#culm-timeline .culm-node-item.sprouted").count()
             self.assertEqual(initial_sprouted, 0)
 
-            # Scroll through #notes down to footer so culm grows and activates all 3 nodes
+            # Scroll through #notes down to footer so culm grows and activates all nodes
             page.locator("#notes").scroll_into_view_if_needed()
             page.locator("#contact").scroll_into_view_if_needed()
+            expected_count = len(EXPECTED_ARTICLE_SLUGS)
             page.wait_for_function(
-                "() => document.querySelectorAll('#culm-timeline .culm-node-item.sprouted').length === 3",
+                f"() => document.querySelectorAll('#culm-timeline .culm-node-item.sprouted').length === {expected_count}",
                 timeout=5000,
             )
 
@@ -321,11 +354,12 @@ class TestAstroArticlesBrowserSeam(unittest.TestCase):
             )
 
             # Click first article node to navigate directly to article page
+            first_article = PUBLISHED_ARTICLES[0]
             page.locator("#culm-timeline .culm-node-link").first.click()
-            page.wait_for_url(f"{self.base_url}/articles/bamboo-home-notes/", timeout=5000)
+            page.wait_for_url(f"{self.base_url}/articles/{first_article['slug']}/", timeout=5000)
             self.assertEqual(
                 page.locator("h1.article-title").inner_text().strip(),
-                "为什么把 3D 围棋从首页撤下来，藏进竹笋里",
+                first_article["title"],
             )
             self.assertEqual(errors, [])
         finally:
@@ -435,7 +469,7 @@ class TestAstroArticlesBrowserSeam(unittest.TestCase):
             culm_styles = page.evaluate(
                 "() => Array.from(document.querySelectorAll('.culm-node-item')).map(el => ({ opacity: getComputedStyle(el).opacity, transform: getComputedStyle(el).transform }))"
             )
-            self.assertEqual(len(culm_styles), 3)
+            self.assertEqual(len(culm_styles), len(EXPECTED_ARTICLE_SLUGS))
             for st in culm_styles:
                 self.assertEqual(st["opacity"], "1")
                 self.assertEqual(st["transform"], "none")
