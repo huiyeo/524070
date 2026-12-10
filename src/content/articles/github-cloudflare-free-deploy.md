@@ -1,10 +1,11 @@
 ---
-title: "如何用 GitHub 和 Cloudflare 免费部署个人网站"
-date: "2026-12-10"
-category: "INFRA · 基建"
-summary: "以本站 524070.xyz 为例，拆解一套零服务器维护成本的个人网站发布链路：用 Astro 生成纯静态产物，借 GitHub Actions 自动校验与构建，再发布到 Cloudflare Workers 静态资源。"
-readingTime: "约 6 分钟"
-draft: true
+title: 如何用 GitHub 和 Cloudflare 免费部署个人网站
+date: 2026-12-10
+category: INFRA · 基建
+summary: 以本站 524070.xyz 为例，拆解一套零服务器维护成本的个人网站发布链路：用 Astro 生成纯静态产物，借 GitHub Actions 自动校验与构建，再发布到 Cloudflare Workers 静态资源。
+readingTime: 约 6 分钟
+order: null
+draft: false
 ---
 
 如果你只是想安静地维护一座个人网站——写点文章、放几个作品、偶尔折腾一下前端交互——其实并不需要租一台 24 小时开机的云服务器。
