@@ -4,7 +4,7 @@ status: accepted
 
 # 以 Git-based CMS（Sveltia CMS）在 /admin/ 提供站主内容发布页
 
-在站点 `/admin/` 加入一个纯静态的**内容发布页**：页面只包含 Sveltia CMS 的编辑器外壳（脚本锁定精确版本并带 SRI 校验）和 `public/admin/config.yml`。站主用 GitHub 账号登录后，可以直接在浏览器里新建、编辑、删除文章与项目（竹简），也能上传配图。点击发布时，编辑器把 Markdown 和图片直接 commit 到 `huiyeo/524070` 的 `main` 分支，再由既有 CI（`check.sh` → `wrangler deploy`）校验并上线。
+在站点 `/admin/` 加入一个纯静态的**内容发布页**：页面由 `src/pages/admin/index.astro` 构建（Sveltia CMS 编辑器脚本锁定精确版本并带 SRI 校验），配合 `public/admin/config.yml` 与 `/admin/` 专用预览脚本（`src/admin/preview.ts`）。站主用 GitHub 账号登录后，可以直接在浏览器里新建、编辑、删除文章与项目（竹简），也能上传配图；编辑时的右侧预览复用站点的 Markdown 管线（`src/plugins/markdown-pipeline.mjs`）与阅读页样式，实时呈现与线上一致的排版、竹叶边注、竹节标题与高亮代码块。点击发布时，编辑器把 Markdown 和图片直接 commit 到 `huiyeo/524070` 的 `main` 分支，再由既有 CI（`check.sh` → `wrangler deploy`）校验并上线。
 
 原因：每次写完文章还得交给他人提交，发布被卡在一个人工环节上；内容本来就是 Git 中的 Markdown，Git-based CMS 让"发布"等同于一次 commit，完全复用现有的 schema 校验与部署链路，也延续了 ADR-0005"运行期零后端"的前提。
 
@@ -29,3 +29,4 @@ status: accepted
 - 发布到上线要等 CI 跑完（约数分钟）；frontmatter 不合规时 CI 失败、不会部署，线上内容不受影响。
 - 后台上传的图片存放在 `public/images/uploads/`，原样随静态资源分发。
 - 编辑器脚本从 jsDelivr 加载，失败时回退到 unpkg；升级版本时需同时更新版本号与 SRI 哈希。
+- `/admin/` 预览脚本打包了 unified、Shiki（JS 正则引擎与常用语言）以及内联站点 CSS，仅在 `/admin/` 加载，对线上公开页面零开销；`tests/test_astro_admin.py` 会直接对比预览渲染输出与 Astro 构建产物，防止两边漂移。

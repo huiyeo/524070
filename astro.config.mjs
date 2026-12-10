@@ -1,8 +1,6 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
-import rehypeBambooSidenotes from './src/plugins/rehype-bamboo-sidenotes.mjs';
-import rehypeBambooHeadings from './src/plugins/rehype-bamboo-headings.mjs';
-import rehypeBambooCodeblock from './src/plugins/rehype-bamboo-codeblock.mjs';
+import { bambooRehypePlugins, shikiTheme } from './src/plugins/markdown-pipeline.mjs';
 
 export default defineConfig({
   site: 'https://524070.xyz',
@@ -10,13 +8,13 @@ export default defineConfig({
   trailingSlash: 'always',
   integrations: [
     sitemap({
-      filter: (page) => !page.endsWith('/en/'),
+      filter: (page) => !page.endsWith('/en/') && !page.includes('/admin/'),
     }),
   ],
   markdown: {
     shikiConfig: {
-      theme: 'vitesse-light',
+      theme: shikiTheme,
     },
-    rehypePlugins: [rehypeBambooSidenotes, rehypeBambooHeadings, rehypeBambooCodeblock],
+    rehypePlugins: bambooRehypePlugins,
   },
 });

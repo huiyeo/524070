@@ -1,3 +1,8 @@
+---
+// 站主内容发布页（ADR-0006）。由 Astro 构建，以便打包 /admin/ 专用的预览脚本；
+// 页面不引入任何站点 CSS，Sveltia CMS 界面本身不受影响。
+// 升级 Sveltia 时须同时更新两处版本号与 SRI 哈希。
+---
 <!doctype html>
 <html lang="zh-CN">
   <head>
@@ -8,7 +13,7 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <script>
+    <script is:inline>
       function loadCmsFallback() {
         var s = document.createElement('script');
         s.src = 'https://unpkg.com/@sveltia/cms@5.6.8/dist/sveltia-cms.js';
@@ -18,10 +23,13 @@
       }
     </script>
     <script
+      is:inline
       src="https://cdn.jsdelivr.net/npm/@sveltia/cms@5.6.8/dist/sveltia-cms.js"
       integrity="sha384-8TYoun+1p2Fd25e+YuU9o0Ac7lpKqP2CFswo3R8edUvyhUCxdQWQIKvbg7mz1Bo4"
       crossorigin="anonymous"
-      onerror="loadCmsFallback()"
-    ></script>
+      onerror="loadCmsFallback()"></script>
+    <script>
+      import '../../admin/preview';
+    </script>
   </body>
 </html>

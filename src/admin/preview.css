@@ -1,0 +1,23 @@
+/* ============================================================
+   /admin/ 预览面板专用补充样式（只注入 CMS 预览 iframe，不进入线上页面）
+   ============================================================ */
+.preview-draft-banner {
+  margin: 0 0 20px;
+  padding: 8px 14px;
+  border: 1px dashed var(--border-ui);
+  border-radius: 6px;
+  background: var(--bg-tinted);
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.preview-error {
+  margin: 24px;
+  padding: 16px;
+  white-space: pre-wrap;
+  color: #8a2b2b;
+  background: #fbeaea;
+  border-radius: 6px;
+}

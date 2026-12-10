@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import shutil
@@ -53,12 +54,13 @@ class TestAdminCmsSeam(unittest.TestCase):
 
     def test_admin_page_is_emitted_noindexed_pinned_and_out_of_sitemap(self) -> None:
         html = (self.dist_dir / "admin" / "index.html").read_text(encoding="utf-8")
-        self.assertIn('<meta name="robots" content="noindex, nofollow" />', html)
+        self.assertRegex(html, r'<meta name="robots" content="noindex, nofollow"\s*/?>')
         versions = set(SVELTIA_SRC_RE.findall(html))
         self.assertEqual(len(versions), 1, f"CMS script must be pinned to one exact version, got {versions}")
         hashes = re.findall(r"sha384-[A-Za-z0-9+/=]+", html)
         self.assertEqual(len(hashes), 2, "Primary and fallback CMS scripts must both carry SRI")
         self.assertEqual(len(set(hashes)), 1, "Primary and fallback CMS scripts must share one SRI hash")
+        self.assertRegex(html, r'<script type="module" src="/_astro/[^"]+\.js"></script>')
         self.assertTrue((self.dist_dir / "admin" / "config.yml").is_file())
 
         sitemap = "\n".join(p.read_text(encoding="utf-8") for p in self.dist_dir.glob("sitemap-*.xml"))
@@ -81,6 +83,84 @@ class TestAdminCmsSeam(unittest.TestCase):
                 cms_fields = {f["name"]: f.get("required", True) is not False for f in collection["fields"]}
                 self.assertTrue(cms_fields.pop("body"), "Markdown body field must be present")
                 self.assertEqual(cms_fields, zod_fields(name))
+
+    def test_preview_renderer_matches_astro_build_for_articles_and_projects(self) -> None:
+        """Verify /admin/ preview HTML matches Astro's built pages for prose, TOC, sidenotes, hero, and specs."""
+        samples = [
+            ("articles", "bamboo-home-notes"),
+            ("articles", "github-cloudflare-free-deploy"),
+            ("projects", "site-524070"),
+            ("projects", "vps-gateway"),
+        ]
+        entries = []
+        for collection, slug in samples:
+            md_text = (ROOT / "src" / "content" / collection / f"{slug}.md").read_text(encoding="utf-8")
+            m = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n?(.*)$", md_text, re.S)
+            assert m, f"Missing frontmatter in {collection}/{slug}.md"
+            data = yaml.safe_load(m.group(1))
+            if hasattr(data.get("date"), "isoformat"):
+                data["date"] = data["date"].isoformat()[:10]
+            data["body"] = m.group(2)
+            entries.append({"collection": collection, "slug": slug, "data": data})
+
+        node_script = (
+            "import { buildArticleHtml, buildProjectHtml } from './src/admin/preview-template.mjs';"
+            "const entries = JSON.parse(process.argv[1]);"
+            "const out = {};"
+            "for (const e of entries) {"
+            "  const fn = e.collection === 'articles' ? buildArticleHtml : buildProjectHtml;"
+            "  out[`${e.collection}/${e.slug}`] = fn(e.data);"
+            "}"
+            "out['draft_banner'] = buildArticleHtml({ ...entries[0].data, draft: true });"
+            "process.stdout.write(JSON.stringify(out));"
+        )
+        proc = subprocess.run(
+            ["node", "--input-type=module", "-e", node_script, json.dumps(entries)],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f"Preview renderer failed:\n{proc.stderr}")
+        rendered = json.loads(proc.stdout)
+
+        def norm(fragment: str) -> str:
+            return re.sub(r"\s+<", "<", re.sub(r">\s+", ">", re.sub(r"\s+", " ", fragment))).strip()
+
+        def extract_prose(html: str) -> str:
+            m = re.search(r'<div class="prose" id="prose-body">(.*?)</div>\s*</article>', html, re.S)
+            assert m, "Missing #prose-body"
+            return norm(m.group(1))
+
+        def extract_toc(html: str) -> list[tuple[str, str]]:
+            return re.findall(r'data-toc="([^"]+)".*?<a href="#[^"]+">([^<]+)</a>', html, re.S)
+
+        def extract_sidenotes(html: str) -> list[tuple[str, str]]:
+            return [
+                (num, norm(body))
+                for num, body in re.findall(
+                    r'data-sn-rail="(\d+)".*?<span class="sn-card-body">(.*?)</span></div>',
+                    html,
+                    re.S,
+                )
+            ]
+
+        for collection, slug in samples:
+            with self.subTest(entry=f"{collection}/{slug}"):
+                built = (self.dist_dir / collection / slug / "index.html").read_text(encoding="utf-8")
+                preview = rendered[f"{collection}/{slug}"]
+                self.assertEqual(extract_prose(preview), extract_prose(built))
+                self.assertEqual(extract_toc(preview), extract_toc(built))
+                self.assertEqual(extract_sidenotes(preview), extract_sidenotes(built))
+                self.assertNotIn("preview-draft-banner", preview)
+                if collection == "projects":
+                    built_specs = re.search(r'<dl class="project-specs.*?</dl>', built, re.S)
+                    prev_specs = re.search(r'<dl class="project-specs.*?</dl>', preview, re.S)
+                    assert built_specs and prev_specs
+                    self.assertEqual(norm(prev_specs.group(0)), norm(built_specs.group(0)))
+
+        self.assertIn("preview-draft-banner", rendered["draft_banner"])
+        self.assertIn("草稿 · 不会发布", rendered["draft_banner"])
 
 
 class TestDraftsAndOrderingSeam(unittest.TestCase):
@@ -209,9 +289,60 @@ class TestAdminCmsBrowserSeam(unittest.TestCase):
                     "() => /Sign In Using Access Token|There are errors in the CMS configuration/.test(document.body.innerText)",
                     timeout=20000,
                 )
+                page.wait_for_function(
+                    "() => Boolean(window.__bambooPreview && window.__bambooPreview.registered.length === 2)",
+                    timeout=10000,
+                )
                 body_text = page.inner_text("body")
                 self.assertNotIn("There are errors in the CMS configuration", body_text)
                 self.assertIn("Sign In Using Access Token", body_text)
+
+                preview_info = page.evaluate(
+                    """() => {
+                        const bp = window.__bambooPreview;
+                        const articleHtml = bp.render('articles', {
+                            title: '预览测试文章',
+                            date: '2026-12-10',
+                            category: 'TEST · 测试',
+                            summary: '摘要测试',
+                            readingTime: '约 2 分钟',
+                            draft: true,
+                            body: '## 第一节\\n\\n正文带边注[^1]。\\n\\n```js\\nconst x = 1;\\n```\\n\\n[^1]: 边注内容。',
+                        });
+                        const iframe = document.createElement('iframe');
+                        iframe.style.cssText = 'position:fixed;left:0;top:0;width:1280px;height:800px;';
+                        document.body.appendChild(iframe);
+                        const doc = iframe.contentDocument;
+                        doc.open();
+                        doc.write(`<!doctype html><html><head><style>${bp.css}</style></head><body><div class="bamboo-preview">${articleHtml}</div></body></html>`);
+                        doc.close();
+                        const bg = iframe.contentWindow.getComputedStyle(doc.body).backgroundColor;
+                        const hasHero = Boolean(doc.querySelector('.article-hero'));
+                        const hasCode = Boolean(doc.querySelector('.code-block .copy-btn'));
+                        const hasSidenote = Boolean(doc.querySelector('.sidenotes-box .sn-card'));
+                        const hasDraft = Boolean(doc.querySelector('.preview-draft-banner'));
+                        const hasRelativeAsset = /url\\((['"]?)\\/_astro\\//.test(bp.css);
+                        iframe.remove();
+                        return {
+                            registered: bp.registered,
+                            error: bp.error || null,
+                            bg,
+                            hasHero,
+                            hasCode,
+                            hasSidenote,
+                            hasDraft,
+                            hasRelativeAsset,
+                        };
+                    }"""
+                )
+                self.assertEqual(preview_info["registered"], ["articles", "projects"])
+                self.assertIsNone(preview_info["error"])
+                self.assertEqual(preview_info["bg"], "rgb(234, 240, 230)")
+                self.assertTrue(preview_info["hasHero"])
+                self.assertTrue(preview_info["hasCode"])
+                self.assertTrue(preview_info["hasSidenote"])
+                self.assertTrue(preview_info["hasDraft"])
+                self.assertFalse(preview_info["hasRelativeAsset"], "CSS font URLs must be absolutized for blob stylesheets")
                 self.assertEqual(errors, [], f"Unexpected /admin/ runtime errors: {errors}")
             finally:
                 browser.close()

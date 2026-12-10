@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Build or serve the Astro site in headless Chrome (SwiftShader WebGL) and capture 9 visual-audit PNGs."""
+"""Build or serve the Astro site in headless Chrome (SwiftShader WebGL) and capture 11 visual-audit PNGs."""
 
 from __future__ import annotations
 
 import argparse
 import contextlib
+import re
 import sys
 import tempfile
 from pathlib import Path
 from urllib.parse import urlparse
+
+import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -26,7 +29,20 @@ OUTPUT_NAMES = (
     "project_desktop.png",
     "go_desktop.png",
     "go_reader.png",
+    "admin_preview_article_split.png",
+    "admin_preview_project_wide.png",
 )
+
+
+def _load_content_entry(collection: str, slug: str) -> dict:
+    md_text = (ROOT / "src" / "content" / collection / f"{slug}.md").read_text(encoding="utf-8")
+    match = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n?(.*)$", md_text, re.S)
+    assert match, f"Missing frontmatter in {collection}/{slug}.md"
+    data = yaml.safe_load(match.group(1))
+    if hasattr(data.get("date"), "isoformat"):
+        data["date"] = data["date"].isoformat()[:10]
+    data["body"] = match.group(2)
+    return data
 
 
 def _attach_listeners(page, base_url: str, errors: list[str], label: str, offline: bool) -> None:
@@ -262,6 +278,72 @@ def main() -> int:
                 go_page.wait_for_timeout(450)
                 go_page.screenshot(path=str(out_dir / "go_reader.png"))
                 go_page.close()
+
+                # 10, 11: /admin/ CMS live preview (split 720x800 article with draft banner + wide 1280x800 project)
+                admin_page = browser.new_page(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
+                _attach_listeners(admin_page, base_url, errors, "admin_preview", args.offline)
+                admin_page.route("https://api.github.com/**", lambda r: r.abort())
+                admin_page.route(
+                    "https://cdn.jsdelivr.net/fontsource/**",
+                    lambda r: r.fulfill(status=200, content_type="text/css", body=""),
+                )
+                if args.offline:
+                    stub_cms = (
+                        "window.CMS = { React: { createElement: () => null, useMemo: (f) => f() },"
+                        " registerPreviewStyle() {}, registerPreviewTemplate() {} };"
+                    )
+                    admin_page.route(
+                        f"{base_url}/admin/",
+                        lambda r: r.fulfill(
+                            status=200,
+                            content_type="text/html; charset=utf-8",
+                            body=re.sub(r'\s+integrity="[^"]+"', "", (dist_dir / "admin" / "index.html").read_text(encoding="utf-8")),
+                        ),
+                    )
+                    admin_page.route(
+                        "https://cdn.jsdelivr.net/npm/@sveltia/**",
+                        lambda r: r.fulfill(status=200, content_type="application/javascript", body=stub_cms),
+                    )
+                    admin_page.route(
+                        "https://unpkg.com/@sveltia/**",
+                        lambda r: r.fulfill(status=200, content_type="application/javascript", body=stub_cms),
+                    )
+
+                admin_page.goto(f"{base_url}/admin/", wait_until="domcontentloaded")
+                admin_page.wait_for_function(
+                    "() => Boolean(window.__bambooPreview && window.__bambooPreview.registered.length === 2)",
+                    timeout=30000,
+                )
+
+                article_entry = _load_content_entry("articles", "bamboo-home-notes")
+                article_entry["draft"] = True
+                admin_page.set_viewport_size({"width": 720, "height": 800})
+                admin_page.evaluate(
+                    """(entry) => {
+                        const bp = window.__bambooPreview;
+                        const html = bp.render('articles', entry);
+                        document.documentElement.innerHTML = `<head><meta charset="utf-8"><style>${bp.css}</style></head><body><div class="bamboo-preview">${html}</div></body>`;
+                    }""",
+                    article_entry,
+                )
+                _wait_fonts(admin_page)
+                admin_page.wait_for_timeout(400)
+                admin_page.screenshot(path=str(out_dir / "admin_preview_article_split.png"))
+
+                project_entry = _load_content_entry("projects", "site-524070")
+                admin_page.set_viewport_size({"width": 1280, "height": 800})
+                admin_page.evaluate(
+                    """(entry) => {
+                        const bp = window.__bambooPreview;
+                        const html = bp.render('projects', entry);
+                        document.documentElement.innerHTML = `<head><meta charset="utf-8"><style>${bp.css}</style></head><body><div class="bamboo-preview">${html}</div></body>`;
+                    }""",
+                    project_entry,
+                )
+                _wait_fonts(admin_page)
+                admin_page.wait_for_timeout(400)
+                admin_page.screenshot(path=str(out_dir / "admin_preview_project_wide.png"))
+                admin_page.close()
             finally:
                 browser.close()
 

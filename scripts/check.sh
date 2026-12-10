@@ -11,7 +11,7 @@ bash -n scripts/check.sh scripts/setup-cloudflare-deploy.sh .githooks/pre-commit
 echo "[2/5] Checking JS & MJS syntax..."
 node --check public/assets/board.js
 node --check astro.config.mjs
-for plugin in src/plugins/*.mjs; do
+for plugin in src/plugins/*.mjs src/admin/*.mjs; do
   node --check "${plugin}"
 done
 
