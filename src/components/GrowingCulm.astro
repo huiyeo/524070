@@ -1,13 +1,19 @@
 ---
-import { getPublishedArticles } from '../data/content';
+import { getPublishedArticles, HOME_CULM_LIMIT } from '../data/content';
 
-const articles = await getPublishedArticles();
+const allArticles = await getPublishedArticles();
+const articles = allArticles.slice(0, HOME_CULM_LIMIT);
+const remainingCount = Math.max(0, allArticles.length - articles.length);
 const CN_NUMS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
 ---
 <section id="notes" class="culm-section">
   <div class="culm-sticky">
     <div class="section-kicker font-mono">03 · 拔节</div>
     <h2 class="section-heading font-serif">随笔</h2>
+    <a href="/articles/" class="culm-archive-link font-mono">
+      <span>全部随笔 · {allArticles.length} 篇</span>
+      <span class="culm-archive-arrow" aria-hidden="true">→</span>
+    </a>
   </div>
 
   <div class="culm-timeline" id="culm-timeline">
@@ -32,6 +38,18 @@ const CN_NUMS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', 
           </a>
         </article>
       ))
+    }
+
+    {
+      remainingCount > 0 && (
+        <div class="culm-more-item">
+          <span class="node-joint culm-more-joint" aria-hidden="true" />
+          <a href="/articles/" class="culm-more-link">
+            <span class="culm-more-text font-serif">尚余 {remainingCount} 篇随笔，入林细阅</span>
+            <span class="culm-more-cta font-mono">全部归档 →</span>
+          </a>
+        </div>
+      )
     }
   </div>
 </section>

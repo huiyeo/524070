@@ -5,13 +5,17 @@ from __future__ import annotations
 import atexit
 import functools
 import http.server
+import math
 import os
+import re
 import shutil
 import subprocess
 import tempfile
 import threading
 from pathlib import Path
 from urllib.parse import urlparse
+
+import yaml
 
 try:
     from playwright.sync_api import sync_playwright
@@ -36,6 +40,34 @@ def _find_chrome_bin() -> str | None:
 
 CHROME_BIN = _find_chrome_bin()
 ROOT = Path(__file__).resolve().parent.parent
+HOME_CULM_LIMIT = 5
+
+
+def load_published_articles(articles_dir: Path | None = None) -> list[dict]:
+    """Read non-draft articles sorted identically to src/data/content.ts."""
+    target_dir = articles_dir or (ROOT / "src" / "content" / "articles")
+    articles: list[dict] = []
+    for md_path in sorted(target_dir.glob("*.md")):
+        text = md_path.read_text(encoding="utf-8")
+        match = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.S)
+        meta = yaml.safe_load(match.group(1)) if match else {}
+        if meta.get("draft"):
+            continue
+        date_val = meta.get("date", "")
+        date_str = date_val.isoformat()[:10] if hasattr(date_val, "isoformat") else str(date_val)
+        articles.append(
+            {
+                "slug": md_path.stem,
+                "title": str(meta.get("title", "")),
+                "date": date_str,
+                "category": str(meta.get("category", "")),
+                "order": meta.get("order"),
+            }
+        )
+    articles.sort(key=lambda a: a["slug"])
+    articles.sort(key=lambda a: a["date"], reverse=True)
+    articles.sort(key=lambda a: a["order"] if a["order"] is not None else math.inf)
+    return articles
 
 _SHARED_DIST_DIR: Path | None = None
 _SHARED_TMP_DIR: tempfile.TemporaryDirectory[str] | None = None

@@ -21,6 +21,38 @@
   top: 48px;
 }
 
+.culm-archive-link {
+  margin-top: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  font-size: 0.78rem;
+  color: var(--accent);
+  background: rgba(247, 249, 244, 0.72);
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  transition:
+    color 0.25s ease,
+    border-color 0.25s ease,
+    background-color 0.25s ease;
+}
+
+.culm-archive-link:hover {
+  color: var(--ink-primary);
+  border-color: var(--accent);
+  background: var(--bg-panel);
+}
+
+.culm-archive-arrow {
+  display: inline-block;
+  transition: transform 0.28s var(--ease-out-expo);
+}
+
+.culm-archive-link:hover .culm-archive-arrow {
+  transform: translateX(3px);
+}
+
 @media (max-width: 860px) {
   .culm-sticky {
     position: static;
@@ -203,6 +235,59 @@ html.js-enhanced .culm-node-item.sprouted .node-leaf-2 {
   color: var(--ink-muted);
 }
 
+.culm-more-item {
+  position: relative;
+  margin-top: 28px;
+}
+
+.culm-more-joint {
+  top: 50%;
+  margin-top: -4px;
+  background: var(--bg-canvas);
+  border-color: var(--border-ui);
+  box-shadow: none;
+  transform: none;
+}
+
+.culm-more-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px;
+  border-radius: 10px;
+  background: rgba(247, 249, 244, 0.62);
+  border: 1px dashed var(--border-ui);
+  transition:
+    border-color 0.25s ease,
+    background-color 0.25s ease;
+}
+
+.culm-more-link:hover {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--bg-panel);
+}
+
+.culm-more-text {
+  font-size: 0.96rem;
+  color: var(--ink-primary);
+}
+
+.culm-more-cta {
+  font-size: 0.78rem;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .culm-more-link {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+}
+
 /* ============================================================
    ACCESSIBILITY: prefers-reduced-motion
    Selector specificity >= every animated / stateful selector above
@@ -247,7 +332,14 @@ html.js-enhanced .culm-node-item.sprouted .node-leaf-2 {
   }
 
   .node-title,
-  .culm-node-item:hover .node-title {
+  .culm-node-item:hover .node-title,
+  .culm-archive-link,
+  .culm-archive-link:hover,
+  .culm-archive-arrow,
+  .culm-archive-link:hover .culm-archive-arrow,
+  .culm-more-link,
+  .culm-more-link:hover {
     transition: none;
+    transform: none;
   }
 }

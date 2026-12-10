@@ -1,0 +1,341 @@
+/* ============================================================
+   ARTICLES ARCHIVE PAGE (/articles/)
+   ============================================================ */
+.archive-header {
+  position: relative;
+  z-index: 2;
+  padding: 28px 0 0;
+}
+
+.archive-container {
+  max-width: 860px;
+}
+
+.archive-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.archive-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  padding: 6px 0;
+  transition: color 0.25s ease;
+}
+
+.archive-back:hover {
+  color: var(--accent);
+}
+
+.archive-back-arrow {
+  display: inline-block;
+  transition: transform 0.3s var(--ease-out-expo);
+}
+
+.archive-back:hover .archive-back-arrow {
+  transform: translateX(-4px);
+}
+
+.archive-rss {
+  font-size: 0.78rem;
+  color: var(--accent);
+  padding: 5px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: rgba(247, 249, 244, 0.7);
+  transition:
+    color 0.25s ease,
+    border-color 0.25s ease,
+    background-color 0.25s ease;
+}
+
+.archive-rss:hover {
+  color: var(--ink-primary);
+  border-color: var(--accent);
+  background: var(--bg-panel);
+}
+
+.archive-hero {
+  position: relative;
+  padding: 44px 0 36px;
+  border-bottom: 1px solid var(--border-soft);
+  overflow: hidden;
+}
+
+.archive-branch {
+  position: absolute;
+  top: 6px;
+  right: -12px;
+  width: 210px;
+  height: 165px;
+  opacity: 0.16;
+  pointer-events: none;
+}
+
+.archive-kicker {
+  font-size: 0.76rem;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+  margin-bottom: 12px;
+}
+
+.archive-title {
+  font-size: clamp(1.8rem, 4vw, 2.4rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink-primary);
+  margin-bottom: 12px;
+}
+
+.archive-subtitle {
+  font-size: 0.94rem;
+  line-height: 1.75;
+  color: var(--ink-muted);
+  max-width: 560px;
+}
+
+/* Category filter bar (progressive enhancement: visible only when JS is enabled) */
+.archive-filters {
+  display: none;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 26px 0 8px;
+}
+
+html.js-enhanced .archive-filters {
+  display: flex;
+}
+
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  background: rgba(247, 249, 244, 0.65);
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.filter-pill:hover {
+  color: var(--ink-primary);
+  border-color: var(--border-ui);
+  background: var(--bg-panel);
+}
+
+.filter-pill[aria-pressed='true'] {
+  color: var(--ink-primary);
+  background: var(--bamboo-tender);
+  border-color: var(--accent);
+}
+
+.filter-count {
+  opacity: 0.72;
+}
+
+/* Year groups & compact rows */
+.archive-groups {
+  padding: 28px 0 88px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+.archive-year-group[hidden] {
+  display: none;
+}
+
+.archive-year-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-inner);
+}
+
+.archive-year-label {
+  font-size: 1.18rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  letter-spacing: 0.04em;
+}
+
+.archive-year-count {
+  font-size: 0.74rem;
+  color: var(--accent);
+}
+
+.archive-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.archive-row[hidden] {
+  display: none;
+}
+
+.archive-row-link {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 16px;
+  padding: 13px 18px;
+  border-radius: 9px;
+  background: rgba(247, 249, 244, 0.64);
+  border: 1px solid transparent;
+  transition:
+    background-color 0.22s ease,
+    border-color 0.22s ease,
+    transform 0.24s var(--ease-out-expo);
+}
+
+.archive-row-link:hover {
+  background: var(--bg-panel);
+  border-color: var(--accent);
+  transform: translateX(3px);
+}
+
+.archive-date {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.archive-row-main {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.archive-row-title {
+  font-size: 1.02rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  line-height: 1.5;
+  transition: color 0.2s ease;
+}
+
+.archive-row-link:hover .archive-row-title {
+  color: var(--accent);
+}
+
+.archive-pin-badge {
+  font-size: 0.68rem;
+  color: var(--accent);
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(167, 201, 158, 0.36);
+  border: 1px solid var(--border-soft);
+  white-space: nowrap;
+}
+
+.archive-row-meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.archive-row-cat {
+  color: var(--accent);
+}
+
+.archive-empty {
+  padding: 28px 0;
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+}
+
+.archive-empty[hidden] {
+  display: none;
+}
+
+.archive-footer {
+  padding: 28px 0 48px;
+  border-top: 1px solid var(--border-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.archive-footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.archive-footer-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.archive-footer-links a:hover {
+  color: var(--accent);
+}
+
+@media (max-width: 680px) {
+  .archive-hero {
+    padding: 32px 0 26px;
+  }
+
+  .archive-branch {
+    width: 150px;
+    height: 120px;
+    opacity: 0.12;
+  }
+
+  .archive-row-link {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    padding: 14px 16px;
+  }
+
+  .archive-row-meta {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  .archive-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .archive-back,
+  .archive-back:hover,
+  .archive-back-arrow,
+  .archive-back:hover .archive-back-arrow,
+  .archive-rss,
+  .archive-rss:hover,
+  .filter-pill,
+  .filter-pill:hover,
+  .archive-row-link,
+  .archive-row-link:hover,
+  .archive-row-title,
+  .archive-row-link:hover .archive-row-title {
+    transition: none;
+    transform: none;
+  }
+}

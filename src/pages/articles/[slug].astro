@@ -61,6 +61,11 @@ const articleJsonLd = {
   sidenotes={sidenotes}
   railLabel="文章目录与边注"
 >
+  <a slot="nav-extra" href="/articles/" class="nav-archive-link font-mono">
+    <span>全部随笔</span>
+    <span class="nav-archive-arrow" aria-hidden="true">→</span>
+  </a>
+
   <Fragment slot="meta">
     <span class="meta-pill">{entry.data.category}</span>
     <time datetime={entry.data.date}>{formattedDate}</time>

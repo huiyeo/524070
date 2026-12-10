@@ -15,8 +15,10 @@ if str(Path(__file__).resolve().parent) not in sys.path:
 from astro_test_helpers import (  # noqa: E402
     CHROME_BIN,
     HAS_PLAYWRIGHT,
+    HOME_CULM_LIMIT,
     ROOT,
     get_shared_astro_dist,
+    load_published_articles,
     start_static_server,
     sync_playwright,
 )
@@ -138,23 +140,34 @@ class TestDraftsAndOrderingSeam(unittest.TestCase):
         self.assertFalse((self.dist_dir / "articles" / "fixture-draft").exists())
         self.assertFalse((self.dist_dir / "projects" / "fixture-draft-project").exists())
         home = (self.dist_dir / "index.html").read_text(encoding="utf-8")
+        archive = (self.dist_dir / "articles" / "index.html").read_text(encoding="utf-8")
         rss = (self.dist_dir / "rss.xml").read_text(encoding="utf-8")
         sitemap = "\n".join(p.read_text(encoding="utf-8") for p in self.dist_dir.glob("sitemap-*.xml"))
-        for haystack in (home, rss, sitemap):
+        for haystack in (home, archive, rss, sitemap):
             self.assertNotIn("fixture-draft", haystack)
             self.assertNotIn("草稿夹具", haystack)
 
     def test_pinned_first_then_newest_date_first(self) -> None:
+        total_published = len(load_published_articles()) + 2
         home = (self.dist_dir / "index.html").read_text(encoding="utf-8")
         culm_slugs = list(dict.fromkeys(re.findall(r'href="/articles/([\w-]+)/"', home)))
         self.assertEqual(culm_slugs[:2], ["fixture-pinned", "fixture-newest"])
-        self.assertIn("bamboo-home-notes", culm_slugs)
-        self.assertIn("vps-hardening", culm_slugs)
-        self.assertLess(culm_slugs.index("bamboo-home-notes"), culm_slugs.index("vps-hardening"))
+        self.assertEqual(len(culm_slugs), min(total_published, HOME_CULM_LIMIT))
+        if total_published > HOME_CULM_LIMIT:
+            remaining = total_published - HOME_CULM_LIMIT
+            self.assertIn(f"尚余 {remaining} 篇随笔", home)
+
+        archive = (self.dist_dir / "articles" / "index.html").read_text(encoding="utf-8")
+        archive_slugs = list(dict.fromkeys(re.findall(r'href="/articles/([\w-]+)/"', archive)))
+        self.assertEqual(len(archive_slugs), total_published)
+        self.assertIn("fixture-pinned", archive_slugs)
+        self.assertIn("fixture-newest", archive_slugs)
 
         rss = (self.dist_dir / "rss.xml").read_text(encoding="utf-8")
         rss_slugs = re.findall(r"<link>https://524070\.xyz/articles/([\w-]+)/</link>", rss)
         self.assertEqual(rss_slugs[:2], ["fixture-pinned", "fixture-newest"])
+        self.assertEqual(len(rss_slugs), total_published)
+        self.assertLess(rss_slugs.index("bamboo-home-notes"), rss_slugs.index("vps-hardening"))
 
 
 @unittest.skipUnless(

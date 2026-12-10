@@ -12,9 +12,11 @@ if str(Path(__file__).resolve().parent) not in sys.path:
 from astro_test_helpers import (  # noqa: E402
     CHROME_BIN,
     HAS_PLAYWRIGHT,
+    HOME_CULM_LIMIT,
     ROOT,
     attach_strict_listeners,
     get_shared_astro_dist,
+    load_published_articles,
     start_static_server,
     sync_playwright,
 )
@@ -511,9 +513,10 @@ class TestAstroHomeBrowserSeam(unittest.TestCase):
 
             # Return to home and verify growing culm items are readable at full opacity without JS
             page.goto(f"{self.base_url}/", wait_until="networkidle")
+            expected_home_culm = min(len(load_published_articles()), HOME_CULM_LIMIT)
             culm_items = page.locator("#culm-timeline .culm-node-item")
-            self.assertEqual(culm_items.count(), 3)
-            for idx in range(3):
+            self.assertEqual(culm_items.count(), expected_home_culm)
+            for idx in range(expected_home_culm):
                 opacity = culm_items.nth(idx).evaluate("el => getComputedStyle(el).opacity")
                 self.assertEqual(opacity, "1", f"Culm item {idx} dimmed without JS: opacity={opacity}")
 

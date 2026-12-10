@@ -1,12 +1,9 @@
 import json
-import math
 import re
 import sys
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
-
-import yaml
 
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -14,40 +11,17 @@ if str(Path(__file__).resolve().parent) not in sys.path:
 from astro_test_helpers import (  # noqa: E402
     CHROME_BIN,
     HAS_PLAYWRIGHT,
-    ROOT,
+    HOME_CULM_LIMIT,
     attach_strict_listeners,
     get_shared_astro_dist,
+    load_published_articles,
     start_static_server,
     sync_playwright,
 )
 
-
-def _load_published_articles() -> list[dict]:
-    articles: list[dict] = []
-    for md_path in sorted((ROOT / "src" / "content" / "articles").glob("*.md")):
-        text = md_path.read_text(encoding="utf-8")
-        match = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.S)
-        meta = yaml.safe_load(match.group(1)) if match else {}
-        if meta.get("draft"):
-            continue
-        date_val = meta.get("date", "")
-        date_str = date_val.isoformat()[:10] if hasattr(date_val, "isoformat") else str(date_val)
-        articles.append(
-            {
-                "slug": md_path.stem,
-                "title": str(meta.get("title", "")),
-                "date": date_str,
-                "order": meta.get("order"),
-            }
-        )
-    articles.sort(key=lambda a: a["slug"])
-    articles.sort(key=lambda a: a["date"], reverse=True)
-    articles.sort(key=lambda a: a["order"] if a["order"] is not None else math.inf)
-    return articles
-
-
-PUBLISHED_ARTICLES = _load_published_articles()
+PUBLISHED_ARTICLES = load_published_articles()
 EXPECTED_ARTICLE_SLUGS = tuple(a["slug"] for a in PUBLISHED_ARTICLES)
+HOME_EXPECTED_SLUGS = EXPECTED_ARTICLE_SLUGS[:HOME_CULM_LIMIT]
 
 
 class TestAstroArticlesBuildSeam(unittest.TestCase):
@@ -162,10 +136,11 @@ class TestAstroArticlesBuildSeam(unittest.TestCase):
         valid_targets = {f"/articles/{slug}/" for slug in EXPECTED_ARTICLE_SLUGS}
 
         for slug, html in all_pages.items():
-            # Top progress bar, oblique bamboo branch hero, and back-to-grove link
+            # Top progress bar, oblique bamboo branch hero, back-to-grove link, and archive link
             self.assertIn('id="top-progress-fill"', html)
             self.assertIn('class="corner-branch"', html)
             self.assertRegex(html, r'<a[^>]+href="/"[^>]*>.*?回到竹林')
+            self.assertIn('href="/articles/"', html)
 
             # Real prev/next pager links only
             pager_hrefs = re.findall(r'<a[^>]+href="([^"]+)"[^>]*class="[^"]*\bpager-card\b', html)
@@ -238,6 +213,28 @@ class TestAstroArticlesBuildSeam(unittest.TestCase):
                 f"Missing reduced-motion override for {required_selector}",
             )
 
+    def test_articles_archive_page_lists_all_articles_by_year_and_categories(self) -> None:
+        archive_path = self.dist_dir / "articles" / "index.html"
+        self.assertTrue(archive_path.is_file(), f"Missing built archive route: {archive_path}")
+        html = archive_path.read_text(encoding="utf-8")
+        self.assertIn('<link rel="canonical" href="https://524070.xyz/articles/">', html)
+        self.assertIn('id="archive-groups"', html)
+        self.assertIn("全部随笔", html)
+
+        ld_matches = re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', html, re.S)
+        parsed_lds = [json.loads(m) for m in ld_matches]
+        self.assertTrue(any(ld.get("@type") == "CollectionPage" for ld in parsed_lds))
+
+        for article in PUBLISHED_ARTICLES:
+            self.assertIn(f'href="/articles/{article["slug"]}/"', html)
+            self.assertIn(f'data-year="{article["date"][:4]}"', html)
+
+        categories = {article["category"] for article in PUBLISHED_ARTICLES}
+        if len(categories) > 1:
+            self.assertIn('id="archive-filters"', html)
+            for cat in categories:
+                self.assertIn(f'data-category="{cat}"', html)
+
     def test_homepage_growing_culm_section_and_reduced_motion(self) -> None:
         home_html = (self.dist_dir / "index.html").read_text(encoding="utf-8")
 
@@ -253,11 +250,12 @@ class TestAstroArticlesBuildSeam(unittest.TestCase):
 
         self.assertIn('id="culm-timeline"', home_html)
         self.assertIn('id="culm-fill"', home_html)
+        self.assertIn('href="/articles/"', home_html)
         self.assertEqual(
             len(re.findall(r'<article[^>]*class="[^"]*\bculm-node-item\b', home_html)),
-            len(EXPECTED_ARTICLE_SLUGS),
+            len(HOME_EXPECTED_SLUGS),
         )
-        for slug in EXPECTED_ARTICLE_SLUGS:
+        for slug in HOME_EXPECTED_SLUGS:
             self.assertIn(f'href="/articles/{slug}/"', home_html)
 
         css_bundle = "\n".join(
@@ -337,7 +335,7 @@ class TestAstroArticlesBrowserSeam(unittest.TestCase):
             # Scroll through #notes down to footer so culm grows and activates all nodes
             page.locator("#notes").scroll_into_view_if_needed()
             page.locator("#contact").scroll_into_view_if_needed()
-            expected_count = len(EXPECTED_ARTICLE_SLUGS)
+            expected_count = len(HOME_EXPECTED_SLUGS)
             page.wait_for_function(
                 f"() => document.querySelectorAll('#culm-timeline .culm-node-item.sprouted').length === {expected_count}",
                 timeout=5000,
@@ -469,7 +467,7 @@ class TestAstroArticlesBrowserSeam(unittest.TestCase):
             culm_styles = page.evaluate(
                 "() => Array.from(document.querySelectorAll('.culm-node-item')).map(el => ({ opacity: getComputedStyle(el).opacity, transform: getComputedStyle(el).transform }))"
             )
-            self.assertEqual(len(culm_styles), len(EXPECTED_ARTICLE_SLUGS))
+            self.assertEqual(len(culm_styles), len(HOME_EXPECTED_SLUGS))
             for st in culm_styles:
                 self.assertEqual(st["opacity"], "1")
                 self.assertEqual(st["transform"], "none")
@@ -507,6 +505,49 @@ class TestAstroArticlesBrowserSeam(unittest.TestCase):
             self.assertEqual(errors, [])
         finally:
             context.close()
+
+    def test_articles_archive_category_filter_and_no_js_fallback(self) -> None:
+        context = self.browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
+        page = context.new_page()
+        errors = self._attach_strict_listeners(page)
+        try:
+            page.goto(f"{self.base_url}/articles/", wait_until="networkidle")
+            rows = page.locator("#archive-groups .archive-row")
+            self.assertEqual(rows.count(), len(PUBLISHED_ARTICLES))
+
+            first_cat = PUBLISHED_ARTICLES[0]["category"]
+            expected_cat_count = sum(1 for a in PUBLISHED_ARTICLES if a["category"] == first_cat)
+            page.locator(f'#archive-filters .filter-pill[data-category="{first_cat}"]').click()
+            visible_rows = page.locator("#archive-groups .archive-row:not([hidden])")
+            self.assertEqual(visible_rows.count(), expected_cat_count)
+
+            page.locator('#archive-filters .filter-pill[data-category="all"]').click()
+            self.assertEqual(visible_rows.count(), len(PUBLISHED_ARTICLES))
+
+            overflow = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
+            self.assertLessEqual(overflow, 1)
+            self.assertEqual(errors, [])
+        finally:
+            context.close()
+
+        no_js_ctx = self.browser.new_context(
+            viewport={"width": 390, "height": 844},
+            device_scale_factor=1,
+            java_script_enabled=False,
+        )
+        no_js_page = no_js_ctx.new_page()
+        no_js_errors = self._attach_strict_listeners(no_js_page)
+        try:
+            no_js_page.goto(f"{self.base_url}/articles/", wait_until="networkidle")
+            self.assertEqual(no_js_page.locator("#archive-groups .archive-row").count(), len(PUBLISHED_ARTICLES))
+            self.assertFalse(no_js_page.locator("#archive-filters").is_visible())
+            overflow = no_js_page.evaluate(
+                "() => document.documentElement.scrollWidth - document.documentElement.clientWidth"
+            )
+            self.assertLessEqual(overflow, 1)
+            self.assertEqual(no_js_errors, [])
+        finally:
+            no_js_ctx.close()
 
 
 if __name__ == "__main__":

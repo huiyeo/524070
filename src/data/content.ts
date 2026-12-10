@@ -1,6 +1,9 @@
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 
+/** Maximum number of published articles shown in the homepage Growing Culm section. */
+export const HOME_CULM_LIMIT = 5;
+
 type Pinnable = { readonly order?: number | null };
 
 function byPinThen<T extends { id: string; data: Pinnable }>(recency: (entry: T) => string) {
