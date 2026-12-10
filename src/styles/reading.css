@@ -61,6 +61,28 @@
   transform: translateX(-4px);
 }
 
+.nav-archive-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  transition: color 0.25s ease;
+}
+
+.nav-archive-link:hover {
+  color: var(--accent);
+}
+
+.nav-archive-arrow {
+  display: inline-block;
+  transition: transform 0.3s var(--ease-out-expo);
+}
+
+.nav-archive-link:hover .nav-archive-arrow {
+  transform: translateX(3px);
+}
+
 /* ============================================================
    ARTICLE HERO (斜出竹影轻量页头)
    ============================================================ */
@@ -738,7 +760,12 @@
 
   .copy-btn,
   .copy-btn:hover,
-  .copy-btn.copied {
+  .copy-btn.copied,
+  .nav-archive-link,
+  .nav-archive-link:hover,
+  .nav-archive-arrow,
+  .nav-archive-link:hover .nav-archive-arrow {
     transition: none;
+    transform: none;
   }
 }
