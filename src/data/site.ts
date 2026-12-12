@@ -1,3 +1,11 @@
+import {
+  SITE_AUTHOR,
+  SITE_BASE_URL,
+  SITE_COPYRIGHT,
+  SITE_COPYRIGHT_YEAR,
+  SITE_DOMAIN,
+} from './bamboo-shared.mjs';
+
 export interface SteppingStone {
   readonly code: string;
   readonly tag: string;
@@ -6,10 +14,12 @@ export interface SteppingStone {
 }
 
 export const site = {
-  author: 'huiyeo',
-  domain: '524070.xyz',
-  baseUrl: 'https://524070.xyz',
-  title: 'huiyeo — 524070.xyz',
+  author: SITE_AUTHOR,
+  domain: SITE_DOMAIN,
+  baseUrl: SITE_BASE_URL,
+  copyrightYear: SITE_COPYRIGHT_YEAR,
+  copyright: SITE_COPYRIGHT,
+  title: `${SITE_AUTHOR} — ${SITE_DOMAIN}`,
   description:
     'huiyeo 的竹林清风个人主页与数字角落：Vibe Coding、架构思维与极简自托管实践。',
   tagline: ['喧嚣之外，留一处竹影摇曳的安静角落。', '入林、踏石、展卷，记录折腾与慢思考。'] as const,

@@ -199,7 +199,9 @@ class TestDraftsAndOrderingSeam(unittest.TestCase):
         )
         (articles / "fixture-newest.md").write_text(
             "---\ntitle: 最新夹具文章\ndate: 2999-01-02\ncategory: TEST\n"
-            "summary: 最新\nreadingTime: ''\norder: null\ndraft: false\n---\n\n最新正文。\n",
+            "summary: 最新\nreadingTime: ''\norder: null\ndraft: false\n---\n\n"
+            "最新正文。\n\n![竹林封面](/og-cover.png)\n\n"
+            "| 字段 | 说明 | 备注 |\n| --- | --- | --- |\n| image | 懒加载 | 自动注入 |\n",
             encoding="utf-8",
         )
         (articles / "fixture-pinned.md").write_text(
@@ -263,6 +265,38 @@ class TestDraftsAndOrderingSeam(unittest.TestCase):
         self.assertEqual(len(rss_slugs), total_published)
         self.assertLess(rss_slugs.index("bamboo-home-notes"), rss_slugs.index("vps-hardening"))
 
+    def test_rich_media_rehype_plugin_matches_between_astro_build_and_preview(self) -> None:
+        built = (self.dist_dir / "articles" / "fixture-newest" / "index.html").read_text(encoding="utf-8")
+        built_prose = re.search(r'<div class="prose" id="prose-body">(.*?)</div>\s*</article>', built, re.S)
+        assert built_prose, "Missing #prose-body in fixture-newest"
+        built_html = re.sub(r"\s+<", "<", re.sub(r">\s+", ">", re.sub(r"\s+", " ", built_prose.group(1)))).strip()
+
+        self.assertIn('loading="lazy"', built_html)
+        self.assertIn('decoding="async"', built_html)
+        self.assertIn('<div class="table-wrap"><table>', built_html)
+
+        body = (
+            "最新正文。\n\n![竹林封面](/og-cover.png)\n\n"
+            "| 字段 | 说明 | 备注 |\n| --- | --- | --- |\n| image | 懒加载 | 自动注入 |\n"
+        )
+        proc = subprocess.run(
+            [
+                "node",
+                "--input-type=module",
+                "-e",
+                "import { renderMarkdown } from './src/admin/render-markdown.mjs';"
+                "process.stdout.write(renderMarkdown(process.argv[1]).html);",
+                body,
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        preview_html = re.sub(r"\s+<", "<", re.sub(r">\s+", ">", re.sub(r"\s+", " ", proc.stdout))).strip()
+        self.assertEqual(preview_html, built_html)
+
 
 @unittest.skipUnless(
     HAS_PLAYWRIGHT and CHROME_BIN,
@@ -321,10 +355,10 @@ class TestAdminCmsBrowserSeam(unittest.TestCase):
                             summary: '摘要测试',
                             readingTime: '约 2 分钟',
                             draft: true,
-                            body: '## 第一节\\n\\n正文带边注[^1]。\\n\\n```js\\nconst x = 1;\\n```\\n\\n[^1]: 边注内容。',
+                            body: '## 第一节\\n\\n正文带边注[^1]。\\n\\n![竹林图](/og-cover.png)\\n\\n| 列一 | 列二 | 列三 | 列四 | 列五 | 列六 |\\n| --- | --- | --- | --- | --- | --- |\\n| 长单元格内容演示 | 1234567890 | abcdefghijkl | 横向滚动测试 | 不撑破容器 | OK |\\n\\n```js\\nconst x = 1;\\n```\\n\\n[^1]: 边注内容。',
                         });
                         const iframe = document.createElement('iframe');
-                        iframe.style.cssText = 'position:fixed;left:0;top:0;width:1280px;height:800px;';
+                        iframe.style.cssText = 'position:fixed;left:0;top:0;width:390px;height:800px;';
                         document.body.appendChild(iframe);
                         const doc = iframe.contentDocument;
                         doc.open();
@@ -335,27 +369,42 @@ class TestAdminCmsBrowserSeam(unittest.TestCase):
                         const hasCode = Boolean(doc.querySelector('.code-block .copy-btn'));
                         const hasSidenote = Boolean(doc.querySelector('.sidenotes-box .sn-card'));
                         const hasDraft = Boolean(doc.querySelector('.preview-draft-banner'));
+                        const img = doc.querySelector('.prose img');
+                        const hasLazyImg = Boolean(img && img.getAttribute('loading') === 'lazy' && img.getAttribute('decoding') === 'async');
+                        const hasTableWrap = Boolean(doc.querySelector('.prose .table-wrap > table'));
+                        const narrowOverflow = doc.documentElement.scrollWidth > 390;
                         const hasRelativeAsset = /url\\((['"]?)\\/_astro\\//.test(bp.css);
+                        const hasReactHooks = typeof window.CMS?.React?.useState === 'function' && typeof window.CMS?.React?.useEffect === 'function';
                         iframe.remove();
                         return {
                             registered: bp.registered,
+                            debounceMs: bp.debounceMs,
                             error: bp.error || null,
                             bg,
                             hasHero,
                             hasCode,
                             hasSidenote,
                             hasDraft,
+                            hasLazyImg,
+                            hasTableWrap,
+                            narrowOverflow,
                             hasRelativeAsset,
+                            hasReactHooks,
                         };
                     }"""
                 )
                 self.assertEqual(preview_info["registered"], ["articles", "projects"])
+                self.assertEqual(preview_info["debounceMs"], 200)
                 self.assertIsNone(preview_info["error"])
                 self.assertEqual(preview_info["bg"], "rgb(234, 240, 230)")
                 self.assertTrue(preview_info["hasHero"])
                 self.assertTrue(preview_info["hasCode"])
                 self.assertTrue(preview_info["hasSidenote"])
                 self.assertTrue(preview_info["hasDraft"])
+                self.assertTrue(preview_info["hasLazyImg"])
+                self.assertTrue(preview_info["hasTableWrap"])
+                self.assertFalse(preview_info["narrowOverflow"], "Narrow preview with wide image/table must not overflow")
+                self.assertTrue(preview_info["hasReactHooks"], "Sveltia CMS React must expose useState and useEffect")
                 self.assertFalse(preview_info["hasRelativeAsset"], "CSS font URLs must be absolutized for blob stylesheets")
                 self.assertEqual(errors, [], f"Unexpected /admin/ runtime errors: {errors}")
             finally:

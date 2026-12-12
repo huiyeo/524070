@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build or serve the Astro site in headless Chrome (SwiftShader WebGL) and capture 11 visual-audit PNGs."""
+"""Build or serve the Astro site in headless Chrome (SwiftShader WebGL) and capture 14 visual-audit PNGs."""
 
 from __future__ import annotations
 
@@ -27,10 +27,13 @@ OUTPUT_NAMES = (
     "article_desktop.png",
     "article_mobile.png",
     "project_desktop.png",
+    "not_found_desktop.png",
+    "not_found_mobile.png",
     "go_desktop.png",
     "go_reader.png",
     "admin_preview_article_split.png",
     "admin_preview_project_wide.png",
+    "admin_preview_rich_media.png",
 )
 
 
@@ -95,7 +98,7 @@ def _wait_fonts(page) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Capture 9 production visual-audit screenshots across Bamboo Grove and /go/.")
+    parser = argparse.ArgumentParser(description="Capture 14 production visual-audit screenshots across Bamboo Grove, 404, /go/, and /admin/.")
     parser.add_argument(
         "--out",
         default="/tmp/524070-visual-audit",
@@ -232,6 +235,12 @@ def main() -> int:
                 _wait_fonts(desktop)
                 desktop.wait_for_timeout(400)
                 desktop.screenshot(path=str(out_dir / "project_desktop.png"))
+
+                # Custom 404 desktop
+                desktop.goto(f"{base_url}/404.html", wait_until="networkidle")
+                _wait_fonts(desktop)
+                desktop.wait_for_timeout(300)
+                desktop.screenshot(path=str(out_dir / "not_found_desktop.png"))
                 desktop.close()
 
                 # 4, 6: Mobile Bamboo Grove Home & Article Sidenote Expansion (390x844)
@@ -259,6 +268,14 @@ def main() -> int:
                 )
                 mobile.wait_for_timeout(350)
                 mobile.screenshot(path=str(out_dir / "article_mobile.png"))
+
+                # Custom 404 mobile (also assert zero horizontal overflow)
+                mobile.goto(f"{base_url}/404.html", wait_until="networkidle")
+                _wait_fonts(mobile)
+                mobile.wait_for_timeout(250)
+                if mobile.evaluate("() => document.documentElement.scrollWidth > window.innerWidth"):
+                    errors.append("mobile: /404.html has horizontal overflow")
+                mobile.screenshot(path=str(out_dir / "not_found_mobile.png"))
                 mobile.close()
 
                 # 8, 9: /go/ Glass-Moss Desktop & Inline Reader (1024x640)
@@ -289,7 +306,9 @@ def main() -> int:
                 )
                 if args.offline:
                     stub_cms = (
-                        "window.CMS = { React: { createElement: () => null, useMemo: (f) => f() },"
+                        "window.CMS = { React: { createElement: () => null, useMemo: (f) => f(),"
+                        " useState: (init) => [typeof init === 'function' ? init() : init, () => {}],"
+                        " useEffect: () => {} },"
                         " registerPreviewStyle() {}, registerPreviewTemplate() {} };"
                     )
                     admin_page.route(
@@ -343,6 +362,39 @@ def main() -> int:
                 _wait_fonts(admin_page)
                 admin_page.wait_for_timeout(400)
                 admin_page.screenshot(path=str(out_dir / "admin_preview_project_wide.png"))
+
+                rich_media_entry = {
+                    "title": "正文富媒体排版验收",
+                    "date": "2026-12-12",
+                    "category": "DESIGN · 排版",
+                    "summary": "验证正文配图、图注与宽表格横向滚动容器。",
+                    "readingTime": "约 2 分钟",
+                    "draft": False,
+                    "body": (
+                        "## 配图与图注\n\n"
+                        '<figure><img src="/og-cover.png" alt="竹林封面">'
+                        "<figcaption>图 1：竹林清风封面图</figcaption></figure>\n\n"
+                        "## 宽表格横向滚动\n\n"
+                        "| 路径 | 缓存策略 | 安全头 | 作用范围 | 生效层 | 备注 |\n"
+                        "| --- | --- | --- | --- | --- | --- |\n"
+                        "| `/_astro/*` | `max-age=31536000, immutable` | 全站继承 | 哈希静态资源 | Cloudflare Assets | 零回源 |\n"
+                        "| `/*` | 默认协商 | `nosniff` / `SAMEORIGIN` | 全站 HTML 与资源 | Cloudflare Assets | 兼容同源 iframe |\n"
+                    ),
+                }
+                admin_page.set_viewport_size({"width": 720, "height": 900})
+                admin_page.evaluate(
+                    """(entry) => {
+                        const bp = window.__bambooPreview;
+                        const html = bp.render('articles', entry);
+                        document.documentElement.innerHTML = `<head><meta charset="utf-8"><style>${bp.css}</style></head><body><div class="bamboo-preview">${html}</div></body>`;
+                    }""",
+                    rich_media_entry,
+                )
+                _wait_fonts(admin_page)
+                admin_page.wait_for_timeout(400)
+                if admin_page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth"):
+                    errors.append("admin_preview: rich media split preview has horizontal overflow")
+                admin_page.screenshot(path=str(out_dir / "admin_preview_rich_media.png"))
                 admin_page.close()
             finally:
                 browser.close()

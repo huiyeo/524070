@@ -2,7 +2,13 @@
 import rehypeBambooSidenotes from './rehype-bamboo-sidenotes.mjs';
 import rehypeBambooHeadings from './rehype-bamboo-headings.mjs';
 import rehypeBambooCodeblock from './rehype-bamboo-codeblock.mjs';
+import rehypeBambooMedia from './rehype-bamboo-media.mjs';
 
 export const shikiTheme = 'vitesse-light';
 
-export const bambooRehypePlugins = [rehypeBambooSidenotes, rehypeBambooHeadings, rehypeBambooCodeblock];
+export const bambooRehypePlugins = [
+  rehypeBambooSidenotes,
+  rehypeBambooHeadings,
+  rehypeBambooCodeblock,
+  rehypeBambooMedia,
+];

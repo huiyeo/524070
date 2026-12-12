@@ -74,13 +74,14 @@ class TestAstroHomeBuildSeam(unittest.TestCase):
         favicon_svg = favicon_path.read_text(encoding="utf-8")
         self.assertIn("#3D6B44", favicon_svg)
 
-        # OG cover is a valid 1200x630 PNG with Bamboo Grove palette (not dark Go board)
+        # OG cover is a valid 1200x630 PNG under 100 KB with Bamboo Grove palette (not dark Go board)
         og_path = self.dist_dir / "og-cover.png"
         self.assertTrue(og_path.is_file())
         png_bytes = og_path.read_bytes()
         self.assertTrue(png_bytes.startswith(b"\x89PNG\r\n\x1a\n"))
         width, height = struct.unpack(">II", png_bytes[16:24])
         self.assertEqual((width, height), (1200, 630))
+        self.assertLess(len(png_bytes), 100 * 1024, f"og-cover.png too large: {len(png_bytes)} bytes")
 
         # JSON-LD parses cleanly and contains Person + WebSite + ProfilePage
         ld_matches = re.findall(
@@ -271,6 +272,33 @@ class TestAstroHomeBuildSeam(unittest.TestCase):
             self.assertTrue(src_file.is_file(), f"Missing canonical static asset: {src_file}")
             self.assertTrue(out_file.is_file(), f"Missing built static asset: {out_file}")
             self.assertEqual(out_file.read_bytes(), src_file.read_bytes(), f"Asset mismatch for {rel}")
+
+    def test_custom_404_page_cloudflare_headers_and_wrangler_config(self) -> None:
+        nf_path = self.dist_dir / "404.html"
+        self.assertTrue(nf_path.is_file(), "Missing built 404.html")
+        nf_html = nf_path.read_text(encoding="utf-8")
+        self.assertIn('<meta name="robots" content="noindex,follow">', nf_html)
+        self.assertIn('href="/"', nf_html)
+        self.assertIn('href="/articles/"', nf_html)
+        self.assertIn("© 2026 huiyeo · 524070.xyz", nf_html)
+
+        sitemap = "\n".join(p.read_text(encoding="utf-8") for p in self.dist_dir.glob("sitemap-*.xml"))
+        self.assertNotIn("/404", sitemap)
+
+        headers_path = self.dist_dir / "_headers"
+        self.assertTrue(headers_path.is_file(), "Missing dist/_headers")
+        headers = headers_path.read_text(encoding="utf-8")
+        for required in (
+            "X-Content-Type-Options: nosniff",
+            "Referrer-Policy: strict-origin-when-cross-origin",
+            "X-Frame-Options: SAMEORIGIN",
+            "/_astro/*",
+            "Cache-Control: public, max-age=31536000, immutable",
+        ):
+            self.assertIn(required, headers)
+
+        wrangler = json.loads((ROOT / "wrangler.jsonc").read_text(encoding="utf-8"))
+        self.assertEqual(wrangler["assets"]["not_found_handling"], "404-page")
 
 
 @unittest.skipUnless(

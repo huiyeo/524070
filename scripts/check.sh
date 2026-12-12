@@ -4,15 +4,37 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT}"
 export ASTRO_TELEMETRY_DISABLED=1
-PYTHON="${PYTHON:-python3}"
 
+MODE="all"
+for arg in "$@"; do
+  case "${arg}" in
+    --build-only) MODE="build" ;;
+    --test-only) MODE="test" ;;
+    *)
+      echo "Usage: $0 [--build-only | --test-only]" >&2
+      exit 2
+      ;;
+  esac
+done
+
+if [[ -z "${PYTHON:-}" ]]; then
+  if python3 -c "import playwright" >/dev/null 2>&1; then
+    PYTHON="python3"
+  elif [[ -x "/usr/local/venvs/playwright/bin/python" ]]; then
+    PYTHON="/usr/local/venvs/playwright/bin/python"
+  else
+    PYTHON="python3"
+  fi
+fi
+
+if [[ "${MODE}" != "test" ]]; then
 echo "[1/5] Checking shell script syntax..."
 bash -n scripts/check.sh scripts/setup-cloudflare-deploy.sh .githooks/pre-commit
 
 echo "[2/5] Checking JS & MJS syntax..."
 node --check public/assets/board.js
 node --check astro.config.mjs
-for plugin in src/plugins/*.mjs src/admin/*.mjs; do
+for plugin in src/plugins/*.mjs src/admin/*.mjs src/data/*.mjs; do
   node --check "${plugin}"
 done
 
@@ -86,7 +108,9 @@ PY
 
 echo "[4/5] Running Astro type check and static build..."
 npm run check && npm run build
+fi
 
+if [[ "${MODE}" != "build" ]]; then
 echo "[5/5] Running Seam 1 + Seam 2 test suite..."
 if [[ -n "${CI:-}" || "${REQUIRE_SEAM2:-0}" == "1" ]]; then
   "${PYTHON}" - <<'PY'
@@ -101,3 +125,4 @@ if not HAS_PLAYWRIGHT or not CHROME_BIN:
 PY
 fi
 ASTRO_TEST_DIST="${ROOT}/dist" "${PYTHON}" -m unittest discover -s tests -v
+fi

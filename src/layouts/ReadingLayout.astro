@@ -8,6 +8,9 @@ import BambooEmblem from '../components/BambooEmblem.astro';
 import CodeCopyInit from '../components/CodeCopyInit.astro';
 import '../styles/reading.css';
 import { site } from '../data/site';
+import { renderCornerBranchSvg } from '../data/bamboo-shared.mjs';
+
+const cornerBranchHtml = renderCornerBranchSvg();
 
 export interface Props {
   title: string;
@@ -60,16 +63,7 @@ const {
 
   <main class="container reading-container">
     <section class="article-hero">
-      <svg class="corner-branch" viewBox="0 0 240 190" fill="none" aria-hidden="true">
-        <g class="branch-sway">
-          <path d="M236 6 L168 58 M161 63 L98 112" stroke="#3D6B44" stroke-width="3.2" stroke-linecap="round" />
-          <path d="M161 55 L168 65" stroke="#1B2D1F" stroke-width="1.6" stroke-linecap="round" />
-          <path d="M164 60 C124 44, 84 48, 54 68 C90 64, 128 63, 164 60 Z" fill="#3D6B44" />
-          <path d="M164 60 C142 96, 126 132, 118 168 C138 134, 152 96, 164 60 Z" fill="#3D6B44" opacity="0.78" />
-          <path d="M102 108 C64 96, 30 102, 8 120 C38 116, 70 112, 102 108 Z" fill="#7CA378" />
-          <path d="M102 108 C88 138, 76 162, 68 184 C84 158, 94 134, 102 108 Z" fill="#7CA378" opacity="0.7" />
-        </g>
-      </svg>
+      <Fragment set:html={cornerBranchHtml} />
 
       <div class="article-meta font-mono">
         <slot name="meta" />
@@ -98,7 +92,7 @@ const {
     <footer class="grove-footer">
       <div class="footer-brand">
         <BambooEmblem width={26} height={30} />
-        <span class="font-mono">© 2026 {site.author} · {site.domain}</span>
+        <span class="font-mono">{site.copyright}</span>
       </div>
       <a href="/" class="back-grove font-mono">回到竹林 ↑</a>
     </footer>

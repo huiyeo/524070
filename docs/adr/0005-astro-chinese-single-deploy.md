@@ -16,4 +16,5 @@ status: accepted
 ## Consequences
 
 - 仓库引入 Node.js / Astro 构建依赖与锁文件，但构建产物 `dist/` 仍为纯静态文件，运行期零后端常驻开销。
+- Cloudflare Workers Static Assets 静态收口约定：`wrangler.jsonc` 启用 `"not_found_handling": "404-page"` 以返回 `dist/404.html`；`public/_headers` 为 `/_astro/*` 配置不可变长缓存、为全站配置基础安全头，其中 `X-Frame-Options` 须保持 `SAMEORIGIN` 以兼容 `/admin/` 同源预览 iframe；因 Workers Static Assets 的 `_redirects` 仅匹配站内相对路径，`www.524070.xyz` → `524070.xyz` 的 301 规范跳转通过 Cloudflare Zone-level Redirect Rule 在边缘完成，不引入 `run_worker_first` Worker 脚本。
 - 原 `CODING_STANDARDS.md` 中“零构建依赖”与“VPS 最小 Python 环境运行”前提随之更新；CI 与验收脚本调整为校验 Astro 构建产物 `dist/` 以及 `/go/` WebGL 行为。

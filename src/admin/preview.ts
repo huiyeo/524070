@@ -12,6 +12,7 @@ import previewCss from './preview.css?inline';
 import { buildArticleHtml, buildProjectHtml } from './preview-template.mjs';
 
 const WENKAI_CSS = 'https://cdn.staticfile.net/lxgw-wenkai-screen-webfont/1.7.0/style.min.css';
+const PREVIEW_DEBOUNCE_MS = 200;
 
 interface ImmutableLike {
   getIn(path: string[]): unknown;
@@ -24,6 +25,8 @@ interface PreviewProps {
 interface ReactLike {
   createElement: (type: string, props: Record<string, unknown>) => unknown;
   useMemo: <T>(factory: () => T, deps: unknown[]) => T;
+  useState: <T>(initial: T | (() => T)) => [T, (next: T) => void];
+  useEffect: (effect: () => void | (() => void), deps?: unknown[]) => void;
 }
 
 interface SveltiaCms {
@@ -37,6 +40,7 @@ declare global {
     CMS?: SveltiaCms;
     __bambooPreview?: {
       registered: string[];
+      debounceMs?: number;
       css?: string;
       render?: (collection: string, data: Record<string, unknown>) => string;
       error?: string;
@@ -103,6 +107,14 @@ function handlePreviewClick(event: MouseEvent): void {
   }
 }
 
+function renderSafe(build: Builder, data: Record<string, unknown>): string {
+  try {
+    return build(data);
+  } catch (error) {
+    return `<pre class="preview-error">预览渲染失败：${String(error)}</pre>`;
+  }
+}
+
 function register(cms: SveltiaCms): void {
   const { React } = cms;
   cms.registerPreviewStyle(WENKAI_CSS);
@@ -117,13 +129,17 @@ function register(cms: SveltiaCms): void {
     const Preview = ({ entry }: PreviewProps) => {
       const data = readData(entry, fields);
       const key = JSON.stringify(data);
-      const html = React.useMemo(() => {
-        try {
-          return build(data);
-        } catch (error) {
-          return `<pre class="preview-error">预览渲染失败：${String(error)}</pre>`;
-        }
+      const [debounced, setDebounced] = React.useState(() => ({ key, data }));
+
+      React.useEffect(() => {
+        if (key === debounced.key) return;
+        const timer = window.setTimeout(() => {
+          setDebounced({ key, data });
+        }, PREVIEW_DEBOUNCE_MS);
+        return () => window.clearTimeout(timer);
       }, [key]);
+
+      const html = React.useMemo(() => renderSafe(build, debounced.data), [debounced.key]);
       return React.createElement('div', {
         className: 'bamboo-preview',
         onClick: handlePreviewClick,
@@ -135,6 +151,7 @@ function register(cms: SveltiaCms): void {
   }
   window.__bambooPreview = {
     registered,
+    debounceMs: PREVIEW_DEBOUNCE_MS,
     css: siteCss,
     render: (collection, data) => {
       const build = BUILDERS[collection];

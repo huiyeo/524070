@@ -1,0 +1,237 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import BambooEmblem from '../components/BambooEmblem.astro';
+import { site } from '../data/site';
+import { renderCornerBranchSvg } from '../data/bamboo-shared.mjs';
+
+const cornerBranchHtml = renderCornerBranchSvg('not-found-branch', { sway: false });
+const pageTitle = `页面未找到 · 404 — ${site.author} · ${site.domain}`;
+const pageDescription = `此径深处无路，可返回 ${site.domain} 竹林首页或浏览全部随笔归档。`;
+---
+<BaseLayout
+  title={pageTitle}
+  description={pageDescription}
+  canonicalPath="/404.html"
+  noindex={true}
+>
+  <div class="not-found-shell">
+    <header class="nf-header">
+      <div class="container nf-container">
+        <a href="/" class="nf-back font-mono">
+          <span class="nf-back-arrow" aria-hidden="true">←</span>
+          <span>回到竹林 · {site.domain}</span>
+        </a>
+      </div>
+    </header>
+
+    <main class="container nf-container nf-main">
+      <section class="nf-card" aria-labelledby="nf-title">
+        <Fragment set:html={cornerBranchHtml} />
+        <div class="nf-kicker font-mono">404 · NOT FOUND</div>
+        <h1 class="nf-title font-serif" id="nf-title">林深迷径，此处无页</h1>
+        <p class="nf-desc">
+          你访问的链接可能已迁移、拼写有误，或对应文章暂处于草稿状态。可以从竹林首页重新出发，或前往随笔归档翻阅已发布的内容。
+        </p>
+        <div class="nf-actions font-mono">
+          <a href="/" class="nf-btn nf-btn-primary">
+            <span aria-hidden="true">←</span>
+            <span>回到竹林首页</span>
+          </a>
+          <a href="/articles/" class="nf-btn nf-btn-secondary">
+            <span>浏览全部随笔</span>
+            <span aria-hidden="true">→</span>
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="container nf-container nf-footer">
+      <div class="nf-footer-brand">
+        <BambooEmblem width={24} height={28} />
+        <span class="font-mono">{site.copyright}</span>
+      </div>
+    </footer>
+  </div>
+</BaseLayout>
+
+<style>
+  .not-found-shell {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .nf-container {
+    max-width: 780px;
+    width: 100%;
+  }
+
+  .nf-header {
+    padding: 24px 0;
+    border-bottom: 1px solid rgba(61, 107, 68, 0.16);
+  }
+
+  .nf-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.86rem;
+    color: var(--ink-primary);
+    transition: color 0.25s ease;
+  }
+
+  .nf-back:hover {
+    color: var(--accent);
+  }
+
+  .nf-back-arrow {
+    display: inline-block;
+    transition: transform 0.3s var(--ease-out-expo);
+  }
+
+  .nf-back:hover .nf-back-arrow {
+    transform: translateX(-4px);
+  }
+
+  .nf-main {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    padding-top: 48px;
+    padding-bottom: 48px;
+  }
+
+  .nf-card {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-soft);
+    border-radius: 14px;
+    padding: 52px 52px 46px;
+  }
+
+  .nf-card :global(.not-found-branch) {
+    position: absolute;
+    top: -8px;
+    right: -6px;
+    width: 220px;
+    height: 175px;
+    pointer-events: none;
+    opacity: 0.18;
+  }
+
+  .nf-kicker {
+    position: relative;
+    z-index: 2;
+    font-size: 0.78rem;
+    letter-spacing: 0.14em;
+    color: var(--accent);
+    margin-bottom: 14px;
+  }
+
+  .nf-title {
+    position: relative;
+    z-index: 2;
+    font-size: clamp(1.75rem, 4vw, 2.4rem);
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--ink-primary);
+    margin-bottom: 16px;
+  }
+
+  .nf-desc {
+    position: relative;
+    z-index: 2;
+    font-size: 0.98rem;
+    line-height: 1.85;
+    color: var(--ink-muted);
+    max-width: 48ch;
+    margin-bottom: 32px;
+  }
+
+  .nf-actions {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .nf-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-size: 0.84rem;
+    border: 1px solid var(--border-soft);
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      color 0.2s ease,
+      transform 0.25s var(--ease-out-expo);
+  }
+
+  .nf-btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg-panel);
+  }
+
+  .nf-btn-primary:hover {
+    background: var(--ink-primary);
+    border-color: var(--ink-primary);
+    transform: translateY(-1px);
+  }
+
+  .nf-btn-secondary {
+    background: var(--bg-tinted);
+    color: var(--ink-primary);
+  }
+
+  .nf-btn-secondary:hover {
+    border-color: var(--accent);
+    background: var(--bamboo-tender);
+    transform: translateY(-1px);
+  }
+
+  .nf-footer {
+    border-top: 1px solid var(--border-soft);
+    padding-top: 28px;
+    padding-bottom: 36px;
+  }
+
+  .nf-footer-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.82rem;
+    color: var(--ink-muted);
+  }
+
+  @media (max-width: 680px) {
+    .nf-main {
+      padding-top: 28px;
+      padding-bottom: 28px;
+    }
+
+    .nf-card {
+      padding: 34px 22px 30px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nf-back,
+    .nf-back:hover,
+    .nf-back-arrow,
+    .nf-back:hover .nf-back-arrow,
+    .nf-btn,
+    .nf-btn:hover,
+    .nf-btn-primary:hover,
+    .nf-btn-secondary:hover {
+      transition: none;
+      transform: none;
+    }
+  }
+</style>

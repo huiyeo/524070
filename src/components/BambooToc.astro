@@ -1,4 +1,6 @@
 ---
+import { TOC_LEAF_SVG } from '../data/bamboo-shared.mjs';
+
 export interface TocHeading {
   depth: number;
   slug: string;
@@ -22,9 +24,7 @@ const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
         <ul class="toc-list">
           {tocHeadings.map((h, idx) => (
             <li class:list={['toc-item', { active: idx === 0, 'toc-sub': h.depth === 3 }]} data-toc={h.slug}>
-              <svg class="toc-leaf" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                <path d="M1 9 C5 4, 10 3, 13 5 C9 8, 5 9, 1 9 Z" fill="#3D6B44" />
-              </svg>
+              <Fragment set:html={TOC_LEAF_SVG} />
               <a href={`#${h.slug}`}>{h.text}</a>
             </li>
           ))}

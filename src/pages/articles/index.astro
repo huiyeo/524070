@@ -3,7 +3,10 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import BambooEmblem from '../../components/BambooEmblem.astro';
 import { getPublishedArticles } from '../../data/content';
 import { site } from '../../data/site';
+import { renderCornerBranchSvg } from '../../data/bamboo-shared.mjs';
 import '../../styles/archive.css';
+
+const archiveBranchHtml = renderCornerBranchSvg('archive-branch', { sway: false });
 
 const articles = await getPublishedArticles();
 
@@ -24,7 +27,7 @@ const yearGroups = Array.from(yearMap.entries()).sort((a, b) => b[0].localeCompa
 
 const years = yearGroups.map(([year]) => year);
 const yearSpan =
-  years.length > 1 ? `${years[years.length - 1]} — ${years[0]}` : years[0] ?? '2026';
+  years.length > 1 ? `${years[years.length - 1]} — ${years[0]}` : years[0] ?? String(site.copyrightYear);
 
 const canonicalPath = '/articles/';
 const pageTitle = `全部随笔 — ${site.author} · ${site.domain}`;
@@ -80,14 +83,7 @@ const archiveJsonLd = {
 
   <main class="container archive-container">
     <section class="archive-hero">
-      <svg class="archive-branch" viewBox="0 0 240 190" fill="none" aria-hidden="true">
-        <path d="M236 6 L168 58 M161 63 L98 112" stroke="#3D6B44" stroke-width="3.2" stroke-linecap="round" />
-        <path d="M161 55 L168 65" stroke="#1B2D1F" stroke-width="1.6" stroke-linecap="round" />
-        <path d="M164 60 C124 44, 84 48, 54 68 C90 64, 128 63, 164 60 Z" fill="#3D6B44" />
-        <path d="M164 60 C142 96, 126 132, 118 168 C138 134, 152 96, 164 60 Z" fill="#3D6B44" opacity="0.78" />
-        <path d="M102 108 C64 96, 30 102, 8 120 C38 116, 70 112, 102 108 Z" fill="#7CA378" />
-        <path d="M102 108 C88 138, 76 162, 68 184 C84 158, 94 134, 102 108 Z" fill="#7CA378" opacity="0.7" />
-      </svg>
+      <Fragment set:html={archiveBranchHtml} />
 
       <div class="archive-kicker font-mono">ARCHIVE · 拔节归档</div>
       <h1 class="archive-title font-serif">全部随笔</h1>
@@ -153,7 +149,7 @@ const archiveJsonLd = {
     <footer class="archive-footer">
       <div class="archive-footer-brand">
         <BambooEmblem width={24} height={28} />
-        <span class="font-mono">© 2026 {site.author} · {site.domain}</span>
+        <span class="font-mono">{site.copyright}</span>
       </div>
       <div class="archive-footer-links font-mono">
         <a href="/">回到竹林</a>

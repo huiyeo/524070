@@ -256,7 +256,8 @@ open_url "https://github.com/huiyeo/524070/actions/workflows/ci.yml"
 pause "等 deploy 任务变绿后，按回车打开站点验收..."
 open_url "https://524070.xyz/"
 open_url "https://www.524070.xyz/"
-step "确认 https://524070.xyz/ 与 https://www.524070.xyz/ 正常展示竹林主页，/go/ 打开玻璃苔庭，/en/ 自动重定向回首页。"
+step "确认 https://524070.xyz/ 正常展示竹林主页，/go/ 打开玻璃苔庭，/en/ 重定向回首页，不存在的路径返回竹林 404 页。"
+step "如需将 https://www.524070.xyz/ 统一收口到主域，请在 Cloudflare Dashboard → Rules → Redirect Rules 配置 301 跳转（Hostname equals www.524070.xyz → concat(\"https://524070.xyz\", http.request.uri.path)，勾选 Preserve query string）。"
 pause "验收完成？按回车结束引导"
 
 finish

@@ -8,7 +8,7 @@ export default defineConfig({
   trailingSlash: 'always',
   integrations: [
     sitemap({
-      filter: (page) => !page.endsWith('/en/') && !page.includes('/admin/'),
+      filter: (page) => !page.endsWith('/en/') && !page.includes('/admin/') && !page.includes('/404'),
     }),
   ],
   markdown: {
