@@ -37,6 +37,8 @@ const {
   sidenotes = [],
   railLabel = sidenotes.length > 0 ? '竹节目录与边注' : '竹节目录',
 } = Astro.props;
+
+const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
 ---
 <BaseLayout
   title={title}
@@ -73,6 +75,27 @@ const {
 
       <slot name="hero-extra" />
     </section>
+
+    {
+      tocHeadings.length > 0 && (
+        <details class="mobile-toc">
+          <summary class="mobile-toc-summary font-mono">
+            <span class="mobile-toc-label">竹节目录</span>
+            <span class="mobile-toc-meta">
+              <span>{tocHeadings.length} 节</span>
+              <span class="mobile-toc-chevron" aria-hidden="true">▾</span>
+            </span>
+          </summary>
+          <ol class="mobile-toc-list">
+            {tocHeadings.map((h) => (
+              <li class:list={['mobile-toc-item', { 'mobile-toc-sub': h.depth === 3 }]}>
+                <a href={`#${h.slug}`}>{h.text}</a>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )
+    }
 
     <div class="reading-grid">
       <article class="prose-sheet">

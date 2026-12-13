@@ -5,6 +5,7 @@ import type { CollectionEntry } from 'astro:content';
 import ReadingLayout from '../../layouts/ReadingLayout.astro';
 import type { SidenoteItem } from '../../components/BambooSidenotes.astro';
 import { site } from '../../data/site';
+import { resolveReadingTime } from '../../data/reading-time.mjs';
 
 export async function getStaticPaths() {
   const articles = await getPublishedArticles();
@@ -29,6 +30,7 @@ const { Content, headings, remarkPluginFrontmatter } = await render(entry);
 const sidenotes = (remarkPluginFrontmatter?.sidenotes ?? []) as SidenoteItem[];
 const canonicalPath = `/articles/${entry.id}/`;
 const formattedDate = entry.data.date.replaceAll('-', '.');
+const readingTime = resolveReadingTime(entry.data.readingTime, entry.body);
 
 const articleJsonLd = {
   '@context': 'https://schema.org',
@@ -67,13 +69,15 @@ const articleJsonLd = {
   </a>
 
   <Fragment slot="meta">
-    <span class="meta-pill">{entry.data.category}</span>
+    <a href={`/articles/?cat=${encodeURIComponent(entry.data.category)}`} class="meta-pill">
+      {entry.data.category}
+    </a>
     <time datetime={entry.data.date}>{formattedDate}</time>
     {
-      entry.data.readingTime && (
+      readingTime && (
         <>
           <span>·</span>
-          <span>阅读{entry.data.readingTime}</span>
+          <span>阅读{readingTime}</span>
         </>
       )
     }
