@@ -47,7 +47,7 @@ collections:
         default: '{{now}}'
       - { name: category, label: 分类, widget: string, hint: '例：ARCHITECTURE · 架构' }
       - { name: summary, label: 摘要, widget: text, hint: 显示在首页拔节与 RSS 中 }
-      - { name: readingTime, label: 阅读时长, widget: string, required: false, hint: '例：约 5 分钟' }
+      - { name: readingTime, label: 阅读时长, widget: string, required: false, hint: '留空自动按字数估算；手填可覆盖，例：约 5 分钟' }
       - name: order
         label: 置顶序号
         widget: number

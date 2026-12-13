@@ -2,6 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import BambooEmblem from '../../components/BambooEmblem.astro';
 import { getPublishedArticles } from '../../data/content';
+import { resolveReadingTime } from '../../data/reading-time.mjs';
 import { site } from '../../data/site';
 import { renderCornerBranchSvg } from '../../data/bamboo-shared.mjs';
 import '../../styles/archive.css';
@@ -120,7 +121,9 @@ const archiveJsonLd = {
               </span>
             </div>
             <ul class="archive-list">
-              {items.map((entry) => (
+              {items.map((entry) => {
+                const readingTime = resolveReadingTime(entry.data.readingTime, entry.body);
+                return (
                 <li class="archive-row" data-category={entry.data.category}>
                   <a href={`/articles/${entry.id}/`} class="archive-row-link">
                     <time class="archive-date font-mono" datetime={entry.data.date}>
@@ -132,11 +135,12 @@ const archiveJsonLd = {
                     </span>
                     <span class="archive-row-meta font-mono">
                       <span class="archive-row-cat">{entry.data.category}</span>
-                      {entry.data.readingTime && <span>{entry.data.readingTime}</span>}
+                      {readingTime && <span>{readingTime}</span>}
                     </span>
                   </a>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </div>
         ))
