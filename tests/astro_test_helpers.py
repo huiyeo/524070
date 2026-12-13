@@ -203,3 +203,19 @@ def attach_strict_listeners(
     page.on("response", on_response)
     page.on("requestfailed", on_request_failed)
     return errors
+
+
+def assert_zero_broken_root_relative_links(testcase, dist_dir: Path) -> None:
+    """Verify every root-relative href/src across built HTML files resolves to a file in dist_dir."""
+    for html_file in sorted(dist_dir.rglob("*.html")):
+        text = html_file.read_text(encoding="utf-8")
+        for m in re.finditer(r'(?:href|src)="(/[^"]*)"', text):
+            target = m.group(1).split("#", 1)[0].split("?", 1)[0]
+            resolved = (
+                dist_dir / "index.html"
+                if target == "/"
+                else dist_dir / target.lstrip("/") / "index.html"
+                if target.endswith("/")
+                else dist_dir / target.lstrip("/")
+            )
+            testcase.assertTrue(resolved.is_file(), f"Broken link {target} in {html_file.relative_to(dist_dir)}")

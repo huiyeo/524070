@@ -10,6 +10,7 @@ if str(Path(__file__).resolve().parent) not in sys.path:
 from astro_test_helpers import (  # noqa: E402
     CHROME_BIN,
     HAS_PLAYWRIGHT,
+    assert_zero_broken_root_relative_links,
     attach_strict_listeners,
     get_shared_astro_dist,
     start_static_server,
@@ -151,19 +152,7 @@ class TestAstroProjectsBuildSeam(unittest.TestCase):
         ):
             self.assertNotIn(banned, home_html, f"Banned string found on home: {banned}")
 
-        # Zero broken root-relative links across all built HTML files
-        for html_file in sorted(self.dist_dir.rglob("*.html")):
-            text = html_file.read_text(encoding="utf-8")
-            for m in re.finditer(r'(?:href|src)="(/[^"]*)"', text):
-                target = m.group(1).split("#", 1)[0].split("?", 1)[0]
-                resolved = (
-                    self.dist_dir / "index.html"
-                    if target == "/"
-                    else self.dist_dir / target.lstrip("/") / "index.html"
-                    if target.endswith("/")
-                    else self.dist_dir / target.lstrip("/")
-                )
-                self.assertTrue(resolved.is_file(), f"Broken link {target} in {html_file.relative_to(self.dist_dir)}")
+        assert_zero_broken_root_relative_links(self, self.dist_dir)
 
         # Projects archive route exists and lists published projects
         projects_archive = (self.dist_dir / "projects" / "index.html").read_text(encoding="utf-8")

@@ -359,6 +359,14 @@ class TestAdminCmsBrowserSeam(unittest.TestCase):
                     "https://cdn.jsdelivr.net/fontsource/**",
                     lambda r: r.fulfill(status=200, content_type="text/css", body=""),
                 )
+                page.route(
+                    "https://unpkg.com/@sindresorhus/transliterate*",
+                    lambda r: r.fulfill(
+                        status=200,
+                        content_type="application/javascript",
+                        body="export default (value) => String(value ?? '');",
+                    ),
+                )
 
                 page.goto(f"{self.base_url}/admin/", wait_until="domcontentloaded")
                 page.wait_for_function(

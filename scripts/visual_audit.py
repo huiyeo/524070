@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build or serve the Astro site in headless Chrome (SwiftShader WebGL) and capture 14 visual-audit PNGs."""
+"""Build or serve the Astro site in headless Chrome (SwiftShader WebGL) and capture 16 visual-audit PNGs."""
 
 from __future__ import annotations
 
@@ -26,7 +26,9 @@ OUTPUT_NAMES = (
     "home_mobile.png",
     "article_desktop.png",
     "article_mobile.png",
+    "articles_archive_desktop.png",
     "project_desktop.png",
+    "projects_archive_desktop.png",
     "not_found_desktop.png",
     "not_found_mobile.png",
     "go_desktop.png",
@@ -98,7 +100,7 @@ def _wait_fonts(page) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Capture 14 production visual-audit screenshots across Bamboo Grove, 404, /go/, and /admin/.")
+    parser = argparse.ArgumentParser(description="Capture 16 production visual-audit screenshots across Bamboo Grove, archives, 404, /go/, and /admin/.")
     parser.add_argument(
         "--out",
         default="/tmp/524070-visual-audit",
@@ -230,11 +232,23 @@ def main() -> int:
                 desktop.wait_for_timeout(400)
                 desktop.screenshot(path=str(out_dir / "article_desktop.png"))
 
+                # Articles archive desktop
+                desktop.goto(f"{base_url}/articles/", wait_until="networkidle")
+                _wait_fonts(desktop)
+                desktop.wait_for_timeout(300)
+                desktop.screenshot(path=str(out_dir / "articles_archive_desktop.png"))
+
                 # Project desktop: show header, 4-column specs, and Bamboo Spine TOC
                 desktop.goto(f"{base_url}/projects/site-524070/", wait_until="networkidle")
                 _wait_fonts(desktop)
                 desktop.wait_for_timeout(400)
                 desktop.screenshot(path=str(out_dir / "project_desktop.png"))
+
+                # Projects archive desktop
+                desktop.goto(f"{base_url}/projects/", wait_until="networkidle")
+                _wait_fonts(desktop)
+                desktop.wait_for_timeout(300)
+                desktop.screenshot(path=str(out_dir / "projects_archive_desktop.png"))
 
                 # Custom 404 desktop
                 desktop.goto(f"{base_url}/404.html", wait_until="networkidle")
