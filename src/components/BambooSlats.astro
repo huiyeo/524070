@@ -1,5 +1,5 @@
 ---
-import { getPublishedProjects } from '../data/content';
+import { getPublishedProjects, HOME_SLATS_LIMIT } from '../data/content';
 import { projectSlatCtaLabel, trailingWipSlats } from '../data/slats';
 import '../styles/slats.css';
 
@@ -19,7 +19,9 @@ interface ResolvedBambooSlat {
 
 const slatNum = (idx: number): string => String(idx + 1).padStart(2, '0');
 
-const projects = await getPublishedProjects();
+const allProjects = await getPublishedProjects();
+const projects = allProjects.slice(0, HOME_SLATS_LIMIT);
+const wipBudget = Math.max(0, HOME_SLATS_LIMIT - projects.length);
 
 const projectSlats: ResolvedBambooSlat[] = projects.map((entry, idx) => ({
   id: entry.id,
@@ -34,7 +36,7 @@ const projectSlats: ResolvedBambooSlat[] = projects.map((entry, idx) => ({
   ctaLabel: projectSlatCtaLabel,
 }));
 
-const wipSlats: ResolvedBambooSlat[] = trailingWipSlats.map((spec, wipIdx) => {
+const wipSlats: ResolvedBambooSlat[] = trailingWipSlats.slice(0, wipBudget).map((spec, wipIdx) => {
   const num = slatNum(projects.length + wipIdx);
   return { ...spec, num, meta: `SLAT ${num} · WIP` };
 });
@@ -47,6 +49,10 @@ const slats: readonly ResolvedBambooSlat[] = [...projectSlats, ...wipSlats];
       <div class="section-kicker font-mono">02 · 竹简</div>
       <h2 class="section-heading font-serif">作品</h2>
     </div>
+    <a href="/projects/" class="works-archive-link font-mono">
+      <span>全部作品 · {allProjects.length} 件</span>
+      <span class="works-archive-arrow" aria-hidden="true">→</span>
+    </a>
   </div>
 
   <div class="bamboo-scroll-frame">
@@ -149,7 +155,7 @@ const slats: readonly ResolvedBambooSlat[] = [...projectSlats, ...wipSlats];
       { passive: true }
     );
 
-    slats.forEach((slat) => {
+    slats.forEach((slat, idx) => {
       const trigger = slat.querySelector<HTMLButtonElement>('.slat-trigger');
 
       slat.addEventListener('mouseenter', (event) => {
@@ -172,6 +178,25 @@ const slats: readonly ResolvedBambooSlat[] = [...projectSlats, ...wipSlats];
         trigger.addEventListener('click', (event) => {
           event.stopPropagation();
           activateSlat(slat);
+        });
+
+        trigger.addEventListener('keydown', (event) => {
+          const isVertical = window.innerWidth <= 820;
+          let nextIdx: number | null = null;
+          if (event.key === 'ArrowRight' || (isVertical && event.key === 'ArrowDown')) {
+            nextIdx = (idx + 1) % slats.length;
+          } else if (event.key === 'ArrowLeft' || (isVertical && event.key === 'ArrowUp')) {
+            nextIdx = (idx - 1 + slats.length) % slats.length;
+          } else if (event.key === 'Home') {
+            nextIdx = 0;
+          } else if (event.key === 'End') {
+            nextIdx = slats.length - 1;
+          }
+          if (nextIdx === null) return;
+          event.preventDefault();
+          const nextSlat = slats[nextIdx];
+          activateSlat(nextSlat);
+          nextSlat.querySelector<HTMLButtonElement>('.slat-trigger')?.focus();
         });
       }
     });

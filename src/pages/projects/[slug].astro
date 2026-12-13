@@ -68,6 +68,11 @@ const projectJsonLd = {
   headings={headings}
   sidenotes={sidenotes}
 >
+  <a slot="nav-extra" href="/projects/" class="nav-archive-link font-mono">
+    <span>全部作品</span>
+    <span class="nav-archive-arrow" aria-hidden="true">→</span>
+  </a>
+
   <Fragment slot="meta">
     <span class="meta-pill">PROJECT · 作品详述</span>
     <span>{project.data.year}</span>

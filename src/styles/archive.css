@@ -257,6 +257,57 @@ html.js-enhanced .archive-filters {
   color: var(--accent);
 }
 
+/* Project archive rows (/projects/) */
+.archive-project-link {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 18px 20px;
+}
+
+.archive-project-main {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.archive-project-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.archive-status-pill {
+  font-size: 0.68rem;
+  color: var(--ink-primary);
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--bg-tinted);
+  border: 1px solid var(--border-soft);
+  white-space: nowrap;
+}
+
+.archive-row-summary {
+  font-size: 0.88rem;
+  line-height: 1.7;
+  color: var(--ink-muted);
+}
+
+.archive-project-stack {
+  font-size: 0.74rem;
+  color: var(--accent);
+}
+
+.archive-project-arrow {
+  font-size: 0.9rem;
+  color: var(--accent);
+  transition: transform 0.24s var(--ease-out-expo);
+}
+
+.archive-project-link:hover .archive-project-arrow {
+  transform: translate(2px, -2px);
+}
+
 .archive-empty {
   padding: 28px 0;
   font-size: 0.9rem;
@@ -334,7 +385,9 @@ html.js-enhanced .archive-filters {
   .archive-row-link,
   .archive-row-link:hover,
   .archive-row-title,
-  .archive-row-link:hover .archive-row-title {
+  .archive-row-link:hover .archive-row-title,
+  .archive-project-arrow,
+  .archive-project-link:hover .archive-project-arrow {
     transition: none;
     transform: none;
   }

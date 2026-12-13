@@ -1,0 +1,129 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import BambooEmblem from '../../components/BambooEmblem.astro';
+import { getPublishedProjects } from '../../data/content';
+import { site } from '../../data/site';
+import { renderCornerBranchSvg } from '../../data/bamboo-shared.mjs';
+import '../../styles/archive.css';
+
+const archiveBranchHtml = renderCornerBranchSvg('archive-branch', { sway: false });
+
+const projects = await getPublishedProjects();
+
+const yearMap = new Map<string, typeof projects>();
+for (const entry of projects) {
+  const year = entry.data.year;
+  const list = yearMap.get(year) ?? [];
+  list.push(entry);
+  yearMap.set(year, list);
+}
+const yearGroups = Array.from(yearMap.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+
+const years = yearGroups.map(([year]) => year);
+const yearSpan =
+  years.length > 1 ? `${years[years.length - 1]} — ${years[0]}` : years[0] ?? String(site.copyrightYear);
+
+const canonicalPath = '/projects/';
+const pageTitle = `全部作品 — ${site.author} · ${site.domain}`;
+const pageDescription = `${site.author} 的全部作品归档（共 ${projects.length} 件），按年份收录于 ${site.domain}。`;
+
+const archiveJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: '全部作品',
+  description: pageDescription,
+  url: new URL(canonicalPath, site.baseUrl).href,
+  inLanguage: 'zh-CN',
+  isPartOf: {
+    '@type': 'WebSite',
+    name: site.domain,
+    url: `${site.baseUrl}/`,
+  },
+  mainEntity: {
+    '@type': 'ItemList',
+    numberOfItems: projects.length,
+    itemListElement: projects.map((entry, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      url: new URL(`/projects/${entry.id}/`, site.baseUrl).href,
+      name: entry.data.title,
+    })),
+  },
+};
+---
+<BaseLayout
+  title={pageTitle}
+  description={pageDescription}
+  canonicalPath={canonicalPath}
+  jsonLd={archiveJsonLd}
+>
+  <header class="archive-header">
+    <div class="container archive-container">
+      <div class="archive-nav">
+        <a href="/" class="archive-back font-mono">
+          <span class="archive-back-arrow" aria-hidden="true">←</span>
+          <span>回到竹林 · {site.domain}</span>
+        </a>
+        <a href="/articles/" class="archive-rss font-mono">
+          全部随笔
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container archive-container">
+    <section class="archive-hero">
+      <Fragment set:html={archiveBranchHtml} />
+
+      <div class="archive-kicker font-mono">ARCHIVE · 竹简归档</div>
+      <h1 class="archive-title font-serif">全部作品</h1>
+      <p class="archive-subtitle">
+        共收录 <span class="font-mono">{projects.length}</span> 件作品（<span class="font-mono">{yearSpan}</span>），按年份编次；主页竹简仅展卷最近几件，完整记录常驻于此。
+      </p>
+    </section>
+
+    <section class="archive-groups" aria-label="按年份排列的作品目录">
+      {
+        yearGroups.map(([year, items]) => (
+          <div class="archive-year-group" data-year={year}>
+            <div class="archive-year-head">
+              <h2 class="archive-year-label font-mono">{year}</h2>
+              <span class="archive-year-count font-mono">{items.length} 件</span>
+            </div>
+            <ul class="archive-list">
+              {items.map((entry) => (
+                <li class="archive-row">
+                  <a href={`/projects/${entry.id}/`} class="archive-row-link archive-project-link">
+                    <span class="archive-row-main archive-project-main">
+                      <span class="archive-project-head">
+                        <span class="archive-row-title font-serif">{entry.data.title}</span>
+                        {entry.data.order != null && <span class="archive-pin-badge font-mono">置顶</span>}
+                        <span class="archive-status-pill font-mono">{entry.data.status}</span>
+                      </span>
+                      <span class="archive-row-summary">{entry.data.summary}</span>
+                      <span class="archive-project-stack font-mono">{entry.data.stack}</span>
+                    </span>
+                    <span class="archive-project-arrow font-mono" aria-hidden="true">↗</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      }
+    </section>
+
+    <footer class="archive-footer">
+      <div class="archive-footer-brand">
+        <BambooEmblem width={24} height={28} />
+        <span class="font-mono">{site.copyright}</span>
+      </div>
+      <div class="archive-footer-links font-mono">
+        <a href="/">回到竹林</a>
+        <a href="/articles/">全部随笔</a>
+        <a href={site.githubUrl} target="_blank" rel="noopener noreferrer">GitHub</a>
+        {site.rssUrl && <a href={site.rssUrl}>RSS</a>}
+      </div>
+    </footer>
+  </main>
+</BaseLayout>

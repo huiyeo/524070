@@ -19,10 +19,43 @@
   margin-bottom: 0;
 }
 
+.works-archive-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  font-size: 0.78rem;
+  color: var(--accent);
+  background: rgba(247, 249, 244, 0.72);
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  transition:
+    color 0.25s ease,
+    border-color 0.25s ease,
+    background-color 0.25s ease;
+}
+
+.works-archive-link:hover {
+  color: var(--ink-primary);
+  border-color: var(--accent);
+  background: var(--bg-panel);
+}
+
+.works-archive-arrow {
+  display: inline-block;
+  transition: transform 0.28s var(--ease-out-expo);
+}
+
+.works-archive-link:hover .works-archive-arrow {
+  transform: translateX(3px);
+}
+
 /* Bamboo Scroll Container with two subtle horizontal weaving cords (韦编) */
 .bamboo-scroll-frame {
   position: relative;
   padding: 10px 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 
 html.js-enhanced .bamboo-scroll-frame::before,
@@ -466,7 +499,11 @@ html.js-enhanced .slat-open-inner {
   }
 
   .slat-link,
-  .slat-link:hover {
+  .slat-link:hover,
+  .works-archive-link,
+  .works-archive-link:hover,
+  .works-archive-arrow,
+  .works-archive-link:hover .works-archive-arrow {
     transition: none;
     transform: none;
   }

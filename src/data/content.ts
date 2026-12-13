@@ -4,6 +4,9 @@ import type { CollectionEntry } from 'astro:content';
 /** Maximum number of published articles shown in the homepage Growing Culm section. */
 export const HOME_CULM_LIMIT = 5;
 
+/** Maximum total bamboo slats (published projects + trailing WIP placeholders) shown on the homepage. */
+export const HOME_SLATS_LIMIT = 5;
+
 type Pinnable = { readonly order?: number | null };
 
 function byPinThen<T extends { id: string; data: Pinnable }>(recency: (entry: T) => string) {
