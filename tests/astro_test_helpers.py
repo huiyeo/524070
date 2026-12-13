@@ -41,6 +41,7 @@ def _find_chrome_bin() -> str | None:
 CHROME_BIN = _find_chrome_bin()
 ROOT = Path(__file__).resolve().parent.parent
 HOME_CULM_LIMIT = 5
+HOME_SLATS_LIMIT = 5
 
 
 def load_published_articles(articles_dir: Path | None = None) -> list[dict]:
@@ -68,6 +69,30 @@ def load_published_articles(articles_dir: Path | None = None) -> list[dict]:
     articles.sort(key=lambda a: a["date"], reverse=True)
     articles.sort(key=lambda a: a["order"] if a["order"] is not None else math.inf)
     return articles
+
+
+def load_published_projects(projects_dir: Path | None = None) -> list[dict]:
+    """Read non-draft projects sorted identically to src/data/content.ts."""
+    target_dir = projects_dir or (ROOT / "src" / "content" / "projects")
+    projects: list[dict] = []
+    for md_path in sorted(target_dir.glob("*.md")):
+        text = md_path.read_text(encoding="utf-8")
+        match = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.S)
+        meta = yaml.safe_load(match.group(1)) if match else {}
+        if meta.get("draft"):
+            continue
+        projects.append(
+            {
+                "slug": md_path.stem,
+                "title": str(meta.get("title", "")),
+                "year": str(meta.get("year", "")),
+                "order": meta.get("order"),
+            }
+        )
+    projects.sort(key=lambda p: p["slug"])
+    projects.sort(key=lambda p: p["year"], reverse=True)
+    projects.sort(key=lambda p: p["order"] if p["order"] is not None else math.inf)
+    return projects
 
 _SHARED_DIST_DIR: Path | None = None
 _SHARED_TMP_DIR: tempfile.TemporaryDirectory[str] | None = None

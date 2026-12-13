@@ -155,7 +155,7 @@ class TestAstroProjectsBuildSeam(unittest.TestCase):
         for html_file in sorted(self.dist_dir.rglob("*.html")):
             text = html_file.read_text(encoding="utf-8")
             for m in re.finditer(r'(?:href|src)="(/[^"]*)"', text):
-                target = m.group(1)
+                target = m.group(1).split("#", 1)[0].split("?", 1)[0]
                 resolved = (
                     self.dist_dir / "index.html"
                     if target == "/"
@@ -164,6 +164,14 @@ class TestAstroProjectsBuildSeam(unittest.TestCase):
                     else self.dist_dir / target.lstrip("/")
                 )
                 self.assertTrue(resolved.is_file(), f"Broken link {target} in {html_file.relative_to(self.dist_dir)}")
+
+        # Projects archive route exists and lists published projects
+        projects_archive = (self.dist_dir / "projects" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<link rel="canonical" href="https://524070.xyz/projects/">', projects_archive)
+        self.assertIn("全部作品", projects_archive)
+        self.assertIn('href="/projects/site-524070/"', projects_archive)
+        self.assertIn('href="/projects/vps-gateway/"', projects_archive)
+        self.assertIn('href="/projects/"', home_html)
 
         # Reduced motion CSS specificity covers slats and reading selectors
         css_bundle = "\n".join(
@@ -404,6 +412,53 @@ class TestAstroProjectsBrowserSeam(unittest.TestCase):
             slat2 = page.locator('.bamboo-slat[data-slat="2"]')
             slat2.click()
             self.assertEqual(slat2.locator(".slat-trigger").get_attribute("aria-expanded"), "true")
+            self.assertEqual(errors, [])
+        finally:
+            context.close()
+
+    def test_slats_keyboard_arrow_home_end_navigation(self) -> None:
+        context = self.browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
+        page = context.new_page()
+        errors = self._attach_strict_listeners(page)
+
+        try:
+            page.goto(f"{self.base_url}/", wait_until="networkidle")
+            slat0_trigger = page.locator('.bamboo-slat[data-slat="0"] .slat-trigger')
+            slat0_trigger.focus()
+
+            page.keyboard.press("ArrowRight")
+            self.assertEqual(
+                page.locator('.bamboo-slat[data-slat="1"] .slat-trigger').get_attribute("aria-expanded"),
+                "true",
+            )
+            focused_idx = page.evaluate(
+                "() => document.activeElement?.closest('.bamboo-slat')?.getAttribute('data-slat')"
+            )
+            self.assertEqual(focused_idx, "1")
+
+            page.keyboard.press("End")
+            self.assertEqual(
+                page.locator('.bamboo-slat[data-slat="2"] .slat-trigger').get_attribute("aria-expanded"),
+                "true",
+            )
+
+            page.keyboard.press("ArrowRight")
+            self.assertEqual(
+                page.locator('.bamboo-slat[data-slat="0"] .slat-trigger').get_attribute("aria-expanded"),
+                "true",
+            )
+
+            page.keyboard.press("ArrowLeft")
+            self.assertEqual(
+                page.locator('.bamboo-slat[data-slat="2"] .slat-trigger').get_attribute("aria-expanded"),
+                "true",
+            )
+
+            page.keyboard.press("Home")
+            self.assertEqual(
+                page.locator('.bamboo-slat[data-slat="0"] .slat-trigger').get_attribute("aria-expanded"),
+                "true",
+            )
             self.assertEqual(errors, [])
         finally:
             context.close()

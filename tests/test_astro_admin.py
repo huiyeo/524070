@@ -17,9 +17,11 @@ from astro_test_helpers import (  # noqa: E402
     CHROME_BIN,
     HAS_PLAYWRIGHT,
     HOME_CULM_LIMIT,
+    HOME_SLATS_LIMIT,
     ROOT,
     get_shared_astro_dist,
     load_published_articles,
+    load_published_projects,
     start_static_server,
     sync_playwright,
 )
@@ -215,6 +217,13 @@ class TestDraftsAndOrderingSeam(unittest.TestCase):
             "order: null\ndraft: true\n---\n\n草稿项目正文。\n",
             encoding="utf-8",
         )
+        for idx in range(1, 5):
+            (site / "src" / "content" / "projects" / f"fixture-proj-{idx}.md").write_text(
+                f"---\ntitle: 夹具项目 {idx}\nsubtitle: 副标题 {idx}\nfoldedTitle: 夹具{idx}\n"
+                f"summary: 夹具项目简介 {idx}\nyear: {2020 + idx}\nrole: TEST\nstack: TEST\n"
+                f"status: 运行中\n---\n\n## 概览\n\n夹具项目正文 {idx}。\n",
+                encoding="utf-8",
+            )
 
         proc = subprocess.run(
             ["npx", "--no-install", "astro", "build"],
@@ -296,6 +305,25 @@ class TestDraftsAndOrderingSeam(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         preview_html = re.sub(r"\s+<", "<", re.sub(r">\s+", ">", re.sub(r"\s+", " ", proc.stdout))).strip()
         self.assertEqual(preview_html, built_html)
+
+    def test_auto_reading_time_rss_absolute_media_and_home_slats_cap(self) -> None:
+        newest_html = (self.dist_dir / "articles" / "fixture-newest" / "index.html").read_text(encoding="utf-8")
+        pinned_html = (self.dist_dir / "articles" / "fixture-pinned" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("阅读约 1 分钟", newest_html)
+        self.assertIn("阅读约 1 分钟", pinned_html)
+
+        rss = (self.dist_dir / "rss.xml").read_text(encoding="utf-8")
+        self.assertIn("https://524070.xyz/og-cover.png", rss)
+
+        home = (self.dist_dir / "index.html").read_text(encoding="utf-8")
+        slat_blocks = re.findall(r'<article[^>]*class="[^"]*\bbamboo-slat\b[^"]*"[^>]*>.*?</article>', home, re.S)
+        self.assertEqual(len(slat_blocks), HOME_SLATS_LIMIT)
+        self.assertNotIn("筹备中 · 下一件小工具", home)
+
+        total_projects = len(load_published_projects()) + 4
+        projects_archive = (self.dist_dir / "projects" / "index.html").read_text(encoding="utf-8")
+        project_slugs = list(dict.fromkeys(re.findall(r'href="/projects/([\w-]+)/"', projects_archive)))
+        self.assertEqual(len(project_slugs), total_projects)
 
 
 @unittest.skipUnless(

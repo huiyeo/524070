@@ -67,6 +67,11 @@ class TestAstroArticlesBuildSeam(unittest.TestCase):
             self.assertTrue((item.findtext("title") or "").strip())
             self.assertTrue((item.findtext("description") or "").strip())
             self.assertTrue((item.findtext("pubDate") or "").strip())
+            encoded = item.findtext("{http://purl.org/rss/1.0/modules/content/}encoded") or ""
+            self.assertGreater(len(encoded.strip()), 80, "RSS item missing full HTML content:encoded")
+            self.assertNotIn("copy-btn", encoded)
+            self.assertNotIn("sn-inline", encoded)
+            self.assertNotRegex(encoded, r'(?:src|href)="/[^/]')
 
         home_html = (self.dist_dir / "index.html").read_text(encoding="utf-8")
         self.assertIn('href="/rss.xml"', home_html)
@@ -135,12 +140,14 @@ class TestAstroArticlesBuildSeam(unittest.TestCase):
         }
         valid_targets = {f"/articles/{slug}/" for slug in EXPECTED_ARTICLE_SLUGS}
 
+        # Top progress bar, oblique bamboo branch hero, back-to-grove link, archive link, category link, and mobile TOC
         for slug, html in all_pages.items():
-            # Top progress bar, oblique bamboo branch hero, back-to-grove link, and archive link
             self.assertIn('id="top-progress-fill"', html)
             self.assertIn('class="corner-branch"', html)
             self.assertRegex(html, r'<a[^>]+href="/"[^>]*>.*?回到竹林')
             self.assertIn('href="/articles/"', html)
+            self.assertRegex(html, r'<a[^>]+href="/articles/\?cat=[^"]+"[^>]*class="meta-pill"')
+            self.assertIn('<details class="mobile-toc">', html)
 
             # Real prev/next pager links only
             pager_hrefs = re.findall(r'<a[^>]+href="([^"]+)"[^>]*class="[^"]*\bpager-card\b', html)
@@ -283,7 +290,7 @@ class TestAstroArticlesBuildSeam(unittest.TestCase):
         for html_file in sorted(self.dist_dir.rglob("*.html")):
             text = html_file.read_text(encoding="utf-8")
             for m in re.finditer(r'(?:href|src)="(/[^"]*)"', text):
-                target = m.group(1)
+                target = m.group(1).split("#", 1)[0].split("?", 1)[0]
                 resolved = (
                     self.dist_dir / "index.html"
                     if target == "/"
@@ -428,6 +435,14 @@ class TestAstroArticlesBrowserSeam(unittest.TestCase):
             page.goto(f"{self.base_url}/articles/bamboo-home-notes/", wait_until="networkidle")
 
             self.assertFalse(page.locator(".side-rail").is_visible())
+            mobile_toc = page.locator("details.mobile-toc")
+            self.assertTrue(mobile_toc.is_visible())
+            self.assertIsNone(mobile_toc.get_attribute("open"))
+            mobile_toc.locator("summary").click()
+            self.assertIsNotNone(mobile_toc.get_attribute("open"))
+            self.assertEqual(mobile_toc.locator(".mobile-toc-item a").count(), 4)
+            mobile_toc.locator("summary").click()
+
             sn_ref_1 = page.locator('.sn-ref[data-sn="1"]')
             sn_inline_1 = page.locator("#sn-inline-1")
 
@@ -523,6 +538,14 @@ class TestAstroArticlesBrowserSeam(unittest.TestCase):
 
             page.locator('#archive-filters .filter-pill[data-category="all"]').click()
             self.assertEqual(visible_rows.count(), len(PUBLISHED_ARTICLES))
+
+            # Category pill on article detail page links directly into filtered archive
+            page.goto(f"{self.base_url}/articles/bamboo-home-notes/", wait_until="networkidle")
+            self.assertFalse(page.locator("details.mobile-toc").is_visible())
+            page.locator("a.meta-pill").click()
+            page.wait_for_url(re.compile(r".*/articles/\?cat=.*"), timeout=5000)
+            pressed = page.locator('#archive-filters .filter-pill[aria-pressed="true"]').get_attribute("data-category")
+            self.assertEqual(pressed, "DESIGN NOTE · 随笔")
 
             overflow = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
             self.assertLessEqual(overflow, 1)

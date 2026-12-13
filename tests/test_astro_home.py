@@ -122,7 +122,7 @@ class TestAstroHomeBuildSeam(unittest.TestCase):
         for html_file in sorted(self.dist_dir.rglob("*.html")):
             text = html_file.read_text(encoding="utf-8")
             for m in re.finditer(r'(?:href|src)="(/[^"]*)"', text):
-                target = m.group(1)
+                target = m.group(1).split("#", 1)[0].split("?", 1)[0]
                 resolved = (
                     self.dist_dir / "index.html"
                     if target == "/"
