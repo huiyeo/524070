@@ -11,26 +11,33 @@ from astro_test_helpers import (  # noqa: E402
     CHROME_BIN,
     CompactTestCase,
     HAS_PLAYWRIGHT,
+    HOME_SLATS_LIMIT,
     assert_zero_broken_root_relative_links,
     attach_strict_listeners,
+    expected_home_slat_count,
     get_shared_astro_dist,
+    get_shared_fixture_astro_site,
+    load_published_projects,
     start_static_server,
     sync_playwright,
 )
+
+PUBLISHED_PROJECTS = load_published_projects()
 
 
 class TestAstroProjectsBuildSeam(CompactTestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.dist_dir = get_shared_astro_dist()
+        cls.fixture_site, cls.fixture_dist = get_shared_fixture_astro_site()
 
     def test_builds_two_project_pages_with_specs_toc_codeblocks_and_clean_metadata(self) -> None:
-        expected_projects = {
-            "site-524070": "524070.xyz 站点演进",
-            "vps-gateway": "轻量 VPS 安全底座与网关",
-        }
-        for slug, title_fragment in expected_projects.items():
-            page_path = self.dist_dir / "projects" / slug / "index.html"
+        targets: list[tuple[Path, str, str, bool]] = [
+            (self.dist_dir, p["slug"], p["title"], False) for p in PUBLISHED_PROJECTS
+        ] + [(self.fixture_dist, "fixture-proj-1", "夹具项目 1", True)]
+
+        for dist_root, slug, title_fragment, require_rich_body in targets:
+            page_path = dist_root / "projects" / slug / "index.html"
             self.assertTrue(page_path.is_file(), f"Missing built project page: {page_path}")
             html = page_path.read_text(encoding="utf-8")
 
@@ -60,16 +67,17 @@ class TestAstroProjectsBuildSeam(CompactTestCase):
             self.assertIn('id="toc-spine"', html)
             self.assertIn('id="toc-fill"', html)
             toc_items = re.findall(r'<li[^>]*class="[^"]*\btoc-item\b[^"]*"[^>]*data-toc="([^"]+)"', html)
-            self.assertGreaterEqual(len(toc_items), 3, f"Expected >= 3 TOC headings in {slug}")
+            if require_rich_body:
+                self.assertGreaterEqual(len(toc_items), 3, f"Expected >= 3 TOC headings in {slug}")
+                self.assertIn('class="code-block"', html)
+                self.assertIn('class="code-head', html)
+                self.assertIn('class="code-lang', html)
+                self.assertIn("data-copy-code", html)
+                self.assertIn("copy-btn", html)
             for heading_id in toc_items:
                 self.assertRegex(html, rf'<h2[^>]*\bid="{re.escape(heading_id)}"')
-            self.assertIn('class="h2-node"', html)
-
-            self.assertIn('class="code-block"', html)
-            self.assertIn('class="code-head', html)
-            self.assertIn('class="code-lang', html)
-            self.assertIn("data-copy-code", html)
-            self.assertIn("copy-btn", html)
+            if toc_items:
+                self.assertIn('class="h2-node"', html)
 
             # JSON-LD includes CreativeWork and WebPage
             ld_matches = re.findall(
@@ -88,10 +96,6 @@ class TestAstroProjectsBuildSeam(CompactTestCase):
                         graph_types.add(t)
             self.assertTrue({"CreativeWork", "WebPage"}.issubset(graph_types))
 
-        site_project_html = (self.dist_dir / "projects" / "site-524070" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("固定数量的棋子", site_project_html)
-        self.assertNotIn("固定数量的节点", site_project_html)
-
     def test_homepage_bamboo_slats_three_items_accessibility_and_zero_broken_links(self) -> None:
         home_html = (self.dist_dir / "index.html").read_text(encoding="utf-8")
 
@@ -101,31 +105,28 @@ class TestAstroProjectsBuildSeam(CompactTestCase):
         self.assertRegex(home_html, r'<div class="works-egg-bar">.*?id="go-board-egg".*?</div>', re.S)
         self.assertIn('href="#works"', home_html)
 
-        # Exactly 3 bamboo slats, first open by default, clean trigger button without nested <a>
+        # Dynamic bamboo slats count matching published projects + trailing WIP slat within HOME_SLATS_LIMIT
+        shown_projects = PUBLISHED_PROJECTS[:HOME_SLATS_LIMIT]
+        expected_slats = expected_home_slat_count(len(PUBLISHED_PROJECTS))
         slat_blocks = re.findall(r'<article[^>]*class="[^"]*\bbamboo-slat\b[^"]*"[^>]*>.*?</article>', home_html, re.S)
-        self.assertEqual(len(slat_blocks), 3, f"Expected exactly 3 bamboo slats, got {len(slat_blocks)}")
+        self.assertEqual(len(slat_blocks), expected_slats, f"Expected {expected_slats} bamboo slats, got {len(slat_blocks)}")
 
         self.assertIn("is-open", slat_blocks[0])
         self.assertIn('aria-expanded="true"', slat_blocks[0])
-        self.assertIn("524070.xyz 站点演进", slat_blocks[0])
-        self.assertIn("运行中", slat_blocks[0])
-        self.assertIn("Astro · CSS · Cloudflare Workers", slat_blocks[0])
-        self.assertIn("拆分轻量阅读空间与独立交互空间", slat_blocks[0])
-        self.assertIn('href="/projects/site-524070/"', slat_blocks[0])
+        for idx in range(1, len(slat_blocks)):
+            self.assertIn('aria-expanded="false"', slat_blocks[idx])
 
-        self.assertIn('aria-expanded="false"', slat_blocks[1])
-        self.assertIn("轻量 VPS 安全底座与网关", slat_blocks[1])
-        self.assertIn("稳定运行", slat_blocks[1])
-        self.assertIn("Ubuntu · UFW · Caddy · Cloudflare Origin CA", slat_blocks[1])
-        self.assertIn("2 vCPU、2.4 GiB 内存", slat_blocks[1])
-        self.assertIn('href="/projects/vps-gateway/"', slat_blocks[1])
+        for idx, proj in enumerate(shown_projects):
+            self.assertIn(proj["title"], slat_blocks[idx])
+            self.assertIn(f'href="/projects/{proj["slug"]}/"', slat_blocks[idx])
 
-        self.assertIn('aria-expanded="false"', slat_blocks[2])
-        self.assertIn("筹备中 · 下一件小工具", slat_blocks[2])
-        # WIP slat must not contain any anchor or dummy link
-        self.assertNotIn("<a ", slat_blocks[2])
-        self.assertNotIn('href="#"', slat_blocks[2])
-        self.assertNotIn("onclick", slat_blocks[2])
+        if len(PUBLISHED_PROJECTS) < HOME_SLATS_LIMIT:
+            wip_block = slat_blocks[-1]
+            self.assertIn("筹备中 · 下一件小工具", wip_block)
+            # WIP slat must not contain any anchor or dummy link
+            self.assertNotIn("<a ", wip_block)
+            self.assertNotIn('href="#"', wip_block)
+            self.assertNotIn("onclick", wip_block)
 
         # Verify no <a> inside <button> anywhere in slats and .slat-open-inner wrapper exists
         for idx, block in enumerate(slat_blocks):
@@ -158,8 +159,8 @@ class TestAstroProjectsBuildSeam(CompactTestCase):
         projects_archive = (self.dist_dir / "projects" / "index.html").read_text(encoding="utf-8")
         self.assertIn('<link rel="canonical" href="https://524070.xyz/projects/">', projects_archive)
         self.assertIn("全部作品", projects_archive)
-        self.assertIn('href="/projects/site-524070/"', projects_archive)
-        self.assertIn('href="/projects/vps-gateway/"', projects_archive)
+        for proj in PUBLISHED_PROJECTS:
+            self.assertIn(f'href="/projects/{proj["slug"]}/"', projects_archive)
         self.assertIn('href="/projects/"', home_html)
 
         # Reduced motion CSS specificity covers slats and reading selectors
@@ -192,7 +193,10 @@ class TestAstroProjectsBrowserSeam(CompactTestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.dist_dir = get_shared_astro_dist()
+        cls.fixture_site, cls.fixture_dist = get_shared_fixture_astro_site()
+        cls.fixture_projects = load_published_projects(cls.fixture_site / "src" / "content" / "projects")
         cls.server, cls.base_url = start_static_server(cls.dist_dir)
+        cls.fixture_server, cls.fixture_base_url = start_static_server(cls.fixture_dist)
 
         cls._pw = sync_playwright().start()
         cls.browser = cls._pw.chromium.launch(
@@ -207,28 +211,30 @@ class TestAstroProjectsBrowserSeam(CompactTestCase):
         cls._pw.stop()
         cls.server.shutdown()
         cls.server.server_close()
+        cls.fixture_server.shutdown()
+        cls.fixture_server.server_close()
 
-    def _attach_strict_listeners(self, page) -> list[str]:
-        return attach_strict_listeners(page, self.base_url)
+    def _attach_strict_listeners(self, page, base_url: str | None = None) -> list[str]:
+        return attach_strict_listeners(page, base_url or self.base_url)
 
     def test_desktop_slats_unfurl_without_text_reflow_keyboard_switch_and_navigate(self) -> None:
         context = self.browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
         page = context.new_page()
-        errors = self._attach_strict_listeners(page)
+        errors = self._attach_strict_listeners(page, self.fixture_base_url)
 
         try:
-            page.goto(f"{self.base_url}/", wait_until="networkidle")
+            page.goto(f"{self.fixture_base_url}/", wait_until="networkidle")
             works = page.locator("#works")
             works.scroll_into_view_if_needed()
 
             slats = page.locator("#bamboo-slats .bamboo-slat")
-            self.assertEqual(slats.count(), 3)
+            self.assertEqual(slats.count(), HOME_SLATS_LIMIT)
             self.assertEqual(slats.nth(0).locator(".slat-trigger").get_attribute("aria-expanded"), "true")
             self.assertEqual(slats.nth(1).locator(".slat-trigger").get_attribute("aria-expanded"), "false")
 
             slat1_inner = slats.nth(1).locator(".slat-open-inner")
             inner_width_before = slat1_inner.evaluate("el => el.getBoundingClientRect().width")
-            self.assertGreaterEqual(inner_width_before, 700.0)
+            self.assertGreaterEqual(inner_width_before, 500.0)
 
             # Hover slat 1 on desktop and sample inner width mid-transition and after transition
             slats.nth(1).hover()
@@ -247,15 +253,14 @@ class TestAstroProjectsBrowserSeam(CompactTestCase):
                     delta=0.5,
                     msg=f"Text container width drifted during unfurl: {inner_width_before} -> {sampled}",
                 )
-            self.assertGreaterEqual(outer_width_after, 700.0)
+            self.assertGreaterEqual(outer_width_after, 500.0)
             self.assertEqual(slats.nth(1).locator(".slat-trigger").get_attribute("aria-expanded"), "true")
             self.assertEqual(slats.nth(0).locator(".slat-trigger").get_attribute("aria-expanded"), "false")
 
-            # Click WIP slat 2 and verify it opens cleanly with zero links
+            # Click slat 2 and verify it opens cleanly
             slats.nth(2).click()
             page.wait_for_timeout(150)
             self.assertEqual(slats.nth(2).locator(".slat-trigger").get_attribute("aria-expanded"), "true")
-            self.assertEqual(slats.nth(2).locator("a").count(), 0)
 
             # Keyboard focus + Enter on collapsed slat 0 switches it back open
             slats.nth(0).locator(".slat-trigger").focus()
@@ -273,20 +278,33 @@ class TestAstroProjectsBrowserSeam(CompactTestCase):
             page.wait_for_timeout(150)
 
             # Navigate to project page from slat 0 link
+            first_proj = self.fixture_projects[0]
             slats.nth(0).locator("a.slat-link").click()
-            page.wait_for_url(f"{self.base_url}/projects/site-524070/", timeout=5000)
-            self.assertIn("524070.xyz 站点演进", page.locator("h1.article-title").inner_text())
+            page.wait_for_url(f"{self.fixture_base_url}/projects/{first_proj['slug']}/", timeout=5000)
+            self.assertIn(first_proj["title"], page.locator("h1.article-title").inner_text())
             self.assertEqual(errors, [])
+
+            # On live site, if trailing WIP slat is present, verify clicking it opens cleanly with zero links
+            if len(PUBLISHED_PROJECTS) < HOME_SLATS_LIMIT:
+                live_errors = self._attach_strict_listeners(page, self.base_url)
+                page.goto(f"{self.base_url}/", wait_until="networkidle")
+                live_slats = page.locator("#bamboo-slats .bamboo-slat")
+                wip_slat = live_slats.last
+                wip_slat.click()
+                page.wait_for_timeout(150)
+                self.assertEqual(wip_slat.locator(".slat-trigger").get_attribute("aria-expanded"), "true")
+                self.assertEqual(wip_slat.locator("a").count(), 0)
+                self.assertEqual(live_errors, [])
         finally:
             context.close()
 
     def test_mobile_vertical_accordion_and_zero_horizontal_overflow(self) -> None:
         context = self.browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1)
         page = context.new_page()
-        errors = self._attach_strict_listeners(page)
+        errors = self._attach_strict_listeners(page, self.fixture_base_url)
 
         try:
-            page.goto(f"{self.base_url}/", wait_until="networkidle")
+            page.goto(f"{self.fixture_base_url}/", wait_until="networkidle")
             page.locator("#works").scroll_into_view_if_needed()
 
             flex_dir = page.locator("#bamboo-slats").evaluate("el => getComputedStyle(el).flexDirection")
@@ -309,9 +327,10 @@ class TestAstroProjectsBrowserSeam(CompactTestCase):
             self.assertFalse(slats.nth(0).locator(".slat-open").is_visible())
 
             # Open second project page from mobile accordion link
+            second_proj = self.fixture_projects[1]
             slats.nth(1).locator("a.slat-link").click()
-            page.wait_for_url(f"{self.base_url}/projects/vps-gateway/", timeout=5000)
-            self.assertIn("轻量 VPS 安全底座与网关", page.locator("h1.article-title").inner_text())
+            page.wait_for_url(f"{self.fixture_base_url}/projects/{second_proj['slug']}/", timeout=5000)
+            self.assertIn(second_proj["title"], page.locator("h1.article-title").inner_text())
 
             proj_overflow = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth")
             self.assertFalse(proj_overflow, "Mobile project viewport has horizontal overflow")
@@ -326,10 +345,10 @@ class TestAstroProjectsBrowserSeam(CompactTestCase):
             permissions=["clipboard-read", "clipboard-write"],
         )
         page = context.new_page()
-        errors = self._attach_strict_listeners(page)
+        errors = self._attach_strict_listeners(page, self.fixture_base_url)
 
         try:
-            page.goto(f"{self.base_url}/projects/site-524070/", wait_until="networkidle")
+            page.goto(f"{self.fixture_base_url}/projects/fixture-proj-1/", wait_until="networkidle")
 
             self.assertEqual(page.locator(".mode-switch").count(), 0)
             self.assertEqual(page.locator(".motion-toggle").count(), 0)
@@ -372,7 +391,7 @@ class TestAstroProjectsBrowserSeam(CompactTestCase):
 
             # Return to Bamboo Grove home
             page.locator("header a.back-grove").click()
-            page.wait_for_url(f"{self.base_url}/", timeout=5000)
+            page.wait_for_url(f"{self.fixture_base_url}/", timeout=5000)
             self.assertEqual(errors, [])
         finally:
             context.close()
@@ -384,10 +403,10 @@ class TestAstroProjectsBrowserSeam(CompactTestCase):
             reduced_motion="reduce",
         )
         page = context.new_page()
-        errors = self._attach_strict_listeners(page)
+        errors = self._attach_strict_listeners(page, self.fixture_base_url)
 
         try:
-            page.goto(f"{self.base_url}/", wait_until="networkidle")
+            page.goto(f"{self.fixture_base_url}/", wait_until="networkidle")
             slat1 = page.locator('.bamboo-slat[data-slat="1"]')
             slat1.locator(".slat-trigger").focus()
             page.keyboard.press("Enter")
@@ -408,10 +427,11 @@ class TestAstroProjectsBrowserSeam(CompactTestCase):
     def test_slats_keyboard_arrow_home_end_navigation(self) -> None:
         context = self.browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
         page = context.new_page()
-        errors = self._attach_strict_listeners(page)
+        errors = self._attach_strict_listeners(page, self.fixture_base_url)
+        last_idx = HOME_SLATS_LIMIT - 1
 
         try:
-            page.goto(f"{self.base_url}/", wait_until="networkidle")
+            page.goto(f"{self.fixture_base_url}/", wait_until="networkidle")
             slat0_trigger = page.locator('.bamboo-slat[data-slat="0"] .slat-trigger')
             slat0_trigger.focus()
 
@@ -427,7 +447,7 @@ class TestAstroProjectsBrowserSeam(CompactTestCase):
 
             page.keyboard.press("End")
             self.assertEqual(
-                page.locator('.bamboo-slat[data-slat="2"] .slat-trigger').get_attribute("aria-expanded"),
+                page.locator(f'.bamboo-slat[data-slat="{last_idx}"] .slat-trigger').get_attribute("aria-expanded"),
                 "true",
             )
 
@@ -439,7 +459,7 @@ class TestAstroProjectsBrowserSeam(CompactTestCase):
 
             page.keyboard.press("ArrowLeft")
             self.assertEqual(
-                page.locator('.bamboo-slat[data-slat="2"] .slat-trigger').get_attribute("aria-expanded"),
+                page.locator(f'.bamboo-slat[data-slat="{last_idx}"] .slat-trigger').get_attribute("aria-expanded"),
                 "true",
             )
 

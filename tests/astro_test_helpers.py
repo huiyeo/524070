@@ -43,6 +43,14 @@ CHROME_BIN = _find_chrome_bin()
 ROOT = Path(__file__).resolve().parent.parent
 HOME_CULM_LIMIT = 5
 HOME_SLATS_LIMIT = 5
+TRAILING_WIP_SLATS_COUNT = 1
+
+
+def expected_home_slat_count(published_project_count: int) -> int:
+    """Match BambooSlats.astro: up to HOME_SLATS_LIMIT projects + trailing WIP slats within budget."""
+    shown_projects = min(published_project_count, HOME_SLATS_LIMIT)
+    wip_budget = max(0, HOME_SLATS_LIMIT - shown_projects)
+    return shown_projects + min(TRAILING_WIP_SLATS_COUNT, wip_budget)
 
 
 def load_published_articles(articles_dir: Path | None = None) -> list[dict]:
@@ -97,6 +105,15 @@ def load_published_projects(projects_dir: Path | None = None) -> list[dict]:
 
 _SHARED_DIST_DIR: Path | None = None
 _SHARED_TMP_DIR: tempfile.TemporaryDirectory[str] | None = None
+_SHARED_FIXTURE_SITE_DIR: Path | None = None
+_SHARED_FIXTURE_DIST_DIR: Path | None = None
+_SHARED_FIXTURE_TMP_DIR: tempfile.TemporaryDirectory[str] | None = None
+
+FIXTURE_ARTICLE_NEWEST_SLUG = "fixture-newest"
+FIXTURE_ARTICLE_PINNED_SLUG = "fixture-pinned"
+FIXTURE_ARTICLE_OLDER_SLUG = "fixture-older"
+FIXTURE_PUBLISHED_ARTICLE_COUNT = 3
+FIXTURE_PUBLISHED_PROJECT_COUNT = 5
 
 
 class QuietHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
@@ -121,10 +138,169 @@ def build_astro(out_dir: Path) -> Path:
 
 
 def _cleanup_shared_tmp() -> None:
-    global _SHARED_TMP_DIR
+    global _SHARED_TMP_DIR, _SHARED_FIXTURE_TMP_DIR
     if _SHARED_TMP_DIR is not None:
         _SHARED_TMP_DIR.cleanup()
         _SHARED_TMP_DIR = None
+    if _SHARED_FIXTURE_TMP_DIR is not None:
+        _SHARED_FIXTURE_TMP_DIR.cleanup()
+        _SHARED_FIXTURE_TMP_DIR = None
+
+
+def get_shared_fixture_astro_site() -> tuple[Path, Path]:
+    """Return a cached isolated Astro site + dist/ populated with rich fixture entries.
+
+    Used for feature-level regression tests (draft filtering, pin/date ordering,
+    GFM footnotes -> sidenotes, multi-category archive filter, prev/next pager,
+    rich-media rehype parity, and multi-project bamboo slats) so full coverage is
+    preserved regardless of how many live CMS entries exist.
+    """
+    global _SHARED_FIXTURE_SITE_DIR, _SHARED_FIXTURE_DIST_DIR, _SHARED_FIXTURE_TMP_DIR
+
+    if (
+        _SHARED_FIXTURE_SITE_DIR is not None
+        and _SHARED_FIXTURE_DIST_DIR is not None
+        and _SHARED_FIXTURE_DIST_DIR.is_dir()
+    ):
+        return _SHARED_FIXTURE_SITE_DIR, _SHARED_FIXTURE_DIST_DIR
+
+    _SHARED_FIXTURE_TMP_DIR = tempfile.TemporaryDirectory(prefix="524070-fixture-site-")
+    atexit.register(_cleanup_shared_tmp)
+    site = Path(_SHARED_FIXTURE_TMP_DIR.name) / "site"
+    site.mkdir()
+    for name in ("src", "public"):
+        shutil.copytree(ROOT / name, site / name)
+    for name in ("astro.config.mjs", "package.json", "tsconfig.json"):
+        shutil.copy2(ROOT / name, site / name)
+    (site / "node_modules").symlink_to(ROOT / "node_modules", target_is_directory=True)
+
+    articles = site / "src" / "content" / "articles"
+    (articles / "fixture-draft.md").write_text(
+        "---\n"
+        "title: 草稿夹具文章\n"
+        "date: 2999-01-01\n"
+        "category: TEST · 草稿\n"
+        "summary: 不应发布\n"
+        "readingTime: ''\n"
+        "order: null\n"
+        "draft: true\n"
+        "---\n\n"
+        "草稿正文。\n",
+        encoding="utf-8",
+    )
+    (articles / f"{FIXTURE_ARTICLE_NEWEST_SLUG}.md").write_text(
+        "---\n"
+        "title: 最新夹具文章\n"
+        "date: 2999-01-02\n"
+        "category: TEST · 富媒体\n"
+        "summary: 覆盖边注、目录、代码块、图片懒加载与宽表格的夹具文章。\n"
+        "readingTime: ''\n"
+        "order: null\n"
+        "draft: false\n"
+        "---\n\n"
+        "## 一、竹林阅读布局\n\n"
+        "最新正文采用独立路由承载长文阅读体验。[^1]\n\n"
+        "## 二、色彩与对比度\n\n"
+        "正文字色在宣纸底色上保持高可读性。[^2]\n\n"
+        "```css\n"
+        ":root {\n"
+        "  --ink: #1f2a22;\n"
+        "}\n"
+        "```\n\n"
+        "## 三、富媒体排版\n\n"
+        "![竹林封面](/og-cover.png)\n\n"
+        "| 字段 | 说明 | 备注 |\n"
+        "| --- | --- | --- |\n"
+        "| image | 懒加载 | 自动注入 |\n\n"
+        "## 四、收束\n\n"
+        "夹具文章收尾段落。\n\n"
+        "[^1]: 独立路由让阅读器与交互空间彼此隔离。\n"
+        "[^2]: 主墨色与宣纸底对比度约 13.9:1。\n",
+        encoding="utf-8",
+    )
+    (articles / f"{FIXTURE_ARTICLE_PINNED_SLUG}.md").write_text(
+        '---\n'
+        'title: "置顶夹具文章"\n'
+        'date: "2000-01-01"\n'
+        'category: "TEST · 置顶"\n'
+        'summary: "置顶"\n'
+        'order: 1\n'
+        '---\n\n'
+        '## 置顶章节\n\n'
+        '置顶正文。\n',
+        encoding="utf-8",
+    )
+    (articles / f"{FIXTURE_ARTICLE_OLDER_SLUG}.md").write_text(
+        "---\n"
+        "title: 归档夹具文章\n"
+        "date: 2025-01-01\n"
+        "category: TEST · 归档\n"
+        "summary: 用于验证日期降序与翻页器。\n"
+        "readingTime: ''\n"
+        "order: null\n"
+        "draft: false\n"
+        "---\n\n"
+        "## 归档章节\n\n"
+        "归档夹具正文。\n",
+        encoding="utf-8",
+    )
+
+    projects = site / "src" / "content" / "projects"
+    (projects / "fixture-draft-project.md").write_text(
+        "---\n"
+        "title: 草稿夹具项目\n"
+        "subtitle: 不应发布\n"
+        "foldedTitle: 草稿\n"
+        "summary: 不应发布\n"
+        "year: 2999\n"
+        "role: TEST\n"
+        "stack: TEST\n"
+        "status: TEST\n"
+        "linkUrl: ''\n"
+        "linkLabel: ''\n"
+        "order: null\n"
+        "draft: true\n"
+        "---\n\n"
+        "草稿项目正文。\n",
+        encoding="utf-8",
+    )
+    for idx in range(1, FIXTURE_PUBLISHED_PROJECT_COUNT + 1):
+        (projects / f"fixture-proj-{idx}.md").write_text(
+            f"---\n"
+            f"title: 夹具项目 {idx}\n"
+            f"subtitle: 副标题 {idx}\n"
+            f"foldedTitle: 夹具{idx}\n"
+            f"summary: 夹具项目简介 {idx}\n"
+            f"year: {2020 + idx}\n"
+            f"role: TEST\n"
+            f"stack: Astro · CSS\n"
+            f"status: 运行中\n"
+            f"---\n\n"
+            f"## 一、概览\n\n"
+            f"夹具项目正文 {idx}。\n\n"
+            f"## 二、实现\n\n"
+            f"```bash\n"
+            f"echo fixture-{idx}\n"
+            f"```\n\n"
+            f"## 三、结语\n\n"
+            f"夹具项目结语 {idx}。\n",
+            encoding="utf-8",
+        )
+
+    proc = subprocess.run(
+        ["npx", "--no-install", "astro", "build"],
+        cwd=site,
+        capture_output=True,
+        text=True,
+        check=False,
+        env={**os.environ, "ASTRO_TELEMETRY_DISABLED": "1"},
+    )
+    if proc.returncode != 0:
+        raise AssertionError(f"fixture astro build failed:\n{proc.stdout}\n{proc.stderr}")
+
+    _SHARED_FIXTURE_SITE_DIR = site
+    _SHARED_FIXTURE_DIST_DIR = site / "dist"
+    return _SHARED_FIXTURE_SITE_DIR, _SHARED_FIXTURE_DIST_DIR
 
 
 def get_shared_astro_dist() -> Path:

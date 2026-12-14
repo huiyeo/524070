@@ -11,11 +11,15 @@ if str(Path(__file__).resolve().parent) not in sys.path:
 from astro_test_helpers import (  # noqa: E402
     CHROME_BIN,
     CompactTestCase,
+    FIXTURE_ARTICLE_NEWEST_SLUG,
+    FIXTURE_ARTICLE_OLDER_SLUG,
+    FIXTURE_ARTICLE_PINNED_SLUG,
     HAS_PLAYWRIGHT,
     HOME_CULM_LIMIT,
     assert_zero_broken_root_relative_links,
     attach_strict_listeners,
     get_shared_astro_dist,
+    get_shared_fixture_astro_site,
     load_published_articles,
     start_static_server,
     sync_playwright,
@@ -30,6 +34,7 @@ class TestAstroArticlesBuildSeam(CompactTestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.dist_dir = get_shared_astro_dist()
+        cls.fixture_site, cls.fixture_dist = get_shared_fixture_astro_site()
 
     def test_builds_three_article_routes_rss_feed_and_footer_rss_link(self) -> None:
         for slug in EXPECTED_ARTICLE_SLUGS:
@@ -79,7 +84,7 @@ class TestAstroArticlesBuildSeam(CompactTestCase):
         self.assertIn('href="/rss.xml"', home_html)
 
     def test_footnotes_converted_to_sidenotes_toc_and_codeblock_copy_ui(self) -> None:
-        notes_html = (self.dist_dir / "articles" / "bamboo-home-notes" / "index.html").read_text(
+        notes_html = (self.fixture_dist / "articles" / FIXTURE_ARTICLE_NEWEST_SLUG / "index.html").read_text(
             encoding="utf-8"
         )
 
@@ -151,11 +156,12 @@ class TestAstroArticlesBuildSeam(CompactTestCase):
             self.assertRegex(html, r'<a[^>]+href="/articles/\?cat=[^"]+"')
             self.assertIn('<details class="mobile-toc">', html)
 
-            # Real prev/next pager links only
+            # Real prev/next pager links only (omitted when only 1 published article exists)
             pager_hrefs = re.findall(r'<a[^>]+href="([^"]+)"[^>]*class="[^"]*\bpager-card\b', html)
             if not pager_hrefs:
                 pager_hrefs = re.findall(r'<a[^>]+class="[^"]*\bpager-card\b[^"]*"[^>]+href="([^"]+)"', html)
-            self.assertGreaterEqual(len(pager_hrefs), 1, f"Missing pager links on /articles/{slug}/")
+            if len(EXPECTED_ARTICLE_SLUGS) >= 2:
+                self.assertGreaterEqual(len(pager_hrefs), 1, f"Missing pager links on /articles/{slug}/")
             for href in pager_hrefs:
                 self.assertIn(href, valid_targets, f"Invalid pager target {href} on /articles/{slug}/")
                 self.assertNotEqual(href, f"/articles/{slug}/")
@@ -179,13 +185,15 @@ class TestAstroArticlesBuildSeam(CompactTestCase):
             ):
                 self.assertNotIn(banned, html, f"Found banned string '{banned}' in /articles/{slug}/")
 
-        # Middle article must have both prev and next links matching published order
-        if len(EXPECTED_ARTICLE_SLUGS) >= 3:
-            mid_idx = len(EXPECTED_ARTICLE_SLUGS) // 2
-            mid_slug = EXPECTED_ARTICLE_SLUGS[mid_idx]
-            mid_html = all_pages[mid_slug]
-            self.assertIn(f'href="/articles/{EXPECTED_ARTICLE_SLUGS[mid_idx - 1]}/"', mid_html)
-            self.assertIn(f'href="/articles/{EXPECTED_ARTICLE_SLUGS[mid_idx + 1]}/"', mid_html)
+        # Fixture site always has >= 3 articles: verify middle article has both prev and next links
+        fixture_articles = load_published_articles(self.fixture_site / "src" / "content" / "articles")
+        fixture_slugs = [a["slug"] for a in fixture_articles]
+        newest_idx = fixture_slugs.index(FIXTURE_ARTICLE_NEWEST_SLUG)
+        newest_html = (self.fixture_dist / "articles" / FIXTURE_ARTICLE_NEWEST_SLUG / "index.html").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(f'href="/articles/{fixture_slugs[newest_idx - 1]}/"', newest_html)
+        self.assertIn(f'href="/articles/{fixture_slugs[newest_idx + 1]}/"', newest_html)
 
         # Reduced-motion CSS specificity covers reading animations
         css_bundle = "\n".join(
@@ -298,7 +306,9 @@ class TestAstroArticlesBrowserSeam(CompactTestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.dist_dir = get_shared_astro_dist()
+        cls.fixture_site, cls.fixture_dist = get_shared_fixture_astro_site()
         cls.server, cls.base_url = start_static_server(cls.dist_dir)
+        cls.fixture_server, cls.fixture_base_url = start_static_server(cls.fixture_dist)
 
         cls._pw = sync_playwright().start()
         cls.browser = cls._pw.chromium.launch(
@@ -313,9 +323,11 @@ class TestAstroArticlesBrowserSeam(CompactTestCase):
         cls._pw.stop()
         cls.server.shutdown()
         cls.server.server_close()
+        cls.fixture_server.shutdown()
+        cls.fixture_server.server_close()
 
-    def _attach_strict_listeners(self, page) -> list[str]:
-        return attach_strict_listeners(page, self.base_url)
+    def _attach_strict_listeners(self, page, base_url: str | None = None) -> list[str]:
+        return attach_strict_listeners(page, base_url or self.base_url)
 
     def test_homepage_growing_culm_scrolls_sprouts_and_navigates_to_article(self) -> None:
         context = self.browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
@@ -348,13 +360,14 @@ class TestAstroArticlesBrowserSeam(CompactTestCase):
             )
 
             # Click first article node to navigate directly to article page
-            first_article = PUBLISHED_ARTICLES[0]
-            page.locator("#culm-timeline .culm-node-link").first.click()
-            page.wait_for_url(f"{self.base_url}/articles/{first_article['slug']}/", timeout=5000)
-            self.assertEqual(
-                page.locator("h1.article-title").inner_text().strip(),
-                first_article["title"],
-            )
+            if PUBLISHED_ARTICLES:
+                first_article = PUBLISHED_ARTICLES[0]
+                page.locator("#culm-timeline .culm-node-link").first.click()
+                page.wait_for_url(f"{self.base_url}/articles/{first_article['slug']}/", timeout=5000)
+                self.assertEqual(
+                    page.locator("h1.article-title").inner_text().strip(),
+                    first_article["title"],
+                )
             self.assertEqual(errors, [])
         finally:
             context.close()
@@ -362,9 +375,9 @@ class TestAstroArticlesBrowserSeam(CompactTestCase):
     def test_article_toc_scroll_sync_desktop_sidenote_hover_and_code_copy(self) -> None:
         context = self.browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
         page = context.new_page()
-        errors = self._attach_strict_listeners(page)
+        errors = self._attach_strict_listeners(page, self.fixture_base_url)
         try:
-            page.goto(f"{self.base_url}/articles/bamboo-home-notes/", wait_until="networkidle")
+            page.goto(f"{self.fixture_base_url}/articles/{FIXTURE_ARTICLE_NEWEST_SLUG}/", wait_until="networkidle")
 
             self.assertTrue(page.locator(".side-rail").is_visible())
             self.assertEqual(page.locator(".toc-item").count(), 4)
@@ -419,9 +432,9 @@ class TestAstroArticlesBrowserSeam(CompactTestCase):
     def test_article_mobile_sidenote_inline_expansion_and_zero_overflow(self) -> None:
         context = self.browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1)
         page = context.new_page()
-        errors = self._attach_strict_listeners(page)
+        errors = self._attach_strict_listeners(page, self.fixture_base_url)
         try:
-            page.goto(f"{self.base_url}/articles/bamboo-home-notes/", wait_until="networkidle")
+            page.goto(f"{self.fixture_base_url}/articles/{FIXTURE_ARTICLE_NEWEST_SLUG}/", wait_until="networkidle")
 
             self.assertFalse(page.locator(".side-rail").is_visible())
             mobile_toc = page.locator("details.mobile-toc")
@@ -476,7 +489,12 @@ class TestAstroArticlesBrowserSeam(CompactTestCase):
                 self.assertEqual(st["opacity"], "1")
                 self.assertEqual(st["transform"], "none")
 
-            page.goto(f"{self.base_url}/articles/bamboo-home-notes/", wait_until="networkidle")
+            article_url = (
+                f"{self.base_url}/articles/{PUBLISHED_ARTICLES[0]['slug']}/"
+                if PUBLISHED_ARTICLES
+                else f"{self.fixture_base_url}/articles/{FIXTURE_ARTICLE_NEWEST_SLUG}/"
+            )
+            page.goto(article_url, wait_until="networkidle")
             branch_anim = page.evaluate("() => getComputedStyle(document.querySelector('.branch-sway')).animationName")
             self.assertEqual(branch_anim, "none")
             self.assertEqual(errors, [])
@@ -490,9 +508,9 @@ class TestAstroArticlesBrowserSeam(CompactTestCase):
             java_script_enabled=False,
         )
         page = context.new_page()
-        errors = self._attach_strict_listeners(page)
+        errors = self._attach_strict_listeners(page, self.fixture_base_url)
         try:
-            page.goto(f"{self.base_url}/articles/bamboo-home-notes/", wait_until="networkidle")
+            page.goto(f"{self.fixture_base_url}/articles/{FIXTURE_ARTICLE_NEWEST_SLUG}/", wait_until="networkidle")
 
             self.assertFalse(page.locator(".side-rail").is_visible())
             for n in (1, 2):
@@ -511,30 +529,31 @@ class TestAstroArticlesBrowserSeam(CompactTestCase):
             context.close()
 
     def test_articles_archive_category_filter_and_no_js_fallback(self) -> None:
+        fixture_articles = load_published_articles(self.fixture_site / "src" / "content" / "articles")
         context = self.browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
         page = context.new_page()
-        errors = self._attach_strict_listeners(page)
+        errors = self._attach_strict_listeners(page, self.fixture_base_url)
         try:
-            page.goto(f"{self.base_url}/articles/", wait_until="networkidle")
+            page.goto(f"{self.fixture_base_url}/articles/", wait_until="networkidle")
             rows = page.locator("#archive-groups .archive-row")
-            self.assertEqual(rows.count(), len(PUBLISHED_ARTICLES))
+            self.assertEqual(rows.count(), len(fixture_articles))
 
-            first_cat = PUBLISHED_ARTICLES[0]["category"]
-            expected_cat_count = sum(1 for a in PUBLISHED_ARTICLES if a["category"] == first_cat)
-            page.locator(f'#archive-filters .filter-pill[data-category="{first_cat}"]').click()
+            target_cat = "TEST · 富媒体"
+            expected_cat_count = sum(1 for a in fixture_articles if a["category"] == target_cat)
+            page.locator(f'#archive-filters .filter-pill[data-category="{target_cat}"]').click()
             visible_rows = page.locator("#archive-groups .archive-row:not([hidden])")
             self.assertEqual(visible_rows.count(), expected_cat_count)
 
             page.locator('#archive-filters .filter-pill[data-category="all"]').click()
-            self.assertEqual(visible_rows.count(), len(PUBLISHED_ARTICLES))
+            self.assertEqual(visible_rows.count(), len(fixture_articles))
 
             # Category pill on article detail page links directly into filtered archive
-            page.goto(f"{self.base_url}/articles/bamboo-home-notes/", wait_until="networkidle")
+            page.goto(f"{self.fixture_base_url}/articles/{FIXTURE_ARTICLE_NEWEST_SLUG}/", wait_until="networkidle")
             self.assertFalse(page.locator("details.mobile-toc").is_visible())
             page.locator('.article-meta a[href^="/articles/?cat="]').click()
             page.wait_for_url(re.compile(r".*/articles/\?cat=.*"), timeout=5000)
             pressed = page.locator('#archive-filters .filter-pill[aria-pressed="true"]').get_attribute("data-category")
-            self.assertEqual(pressed, "DESIGN NOTE · 随笔")
+            self.assertEqual(pressed, target_cat)
 
             overflow = page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
             self.assertLessEqual(overflow, 1)

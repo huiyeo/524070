@@ -17,7 +17,13 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tests.astro_test_helpers import CHROME_BIN, build_astro, start_static_server
+from tests.astro_test_helpers import (
+    CHROME_BIN,
+    build_astro,
+    load_published_articles,
+    load_published_projects,
+    start_static_server,
+)
 
 OUTPUT_NAMES = (
     "home_desktop.png",
@@ -37,6 +43,22 @@ OUTPUT_NAMES = (
     "admin_preview_project_wide.png",
     "admin_preview_rich_media.png",
 )
+
+
+def _pick_sample_article_slug() -> str | None:
+    published = load_published_articles()
+    if not published:
+        return None
+    for entry in published:
+        md_text = (ROOT / "src" / "content" / "articles" / f"{entry['slug']}.md").read_text(encoding="utf-8")
+        if "[^1]" in md_text:
+            return entry["slug"]
+    return published[0]["slug"]
+
+
+def _pick_sample_project_slug() -> str | None:
+    published = load_published_projects()
+    return published[0]["slug"] if published else None
 
 
 def _load_content_entry(collection: str, slug: str) -> dict:
@@ -218,20 +240,24 @@ def main() -> int:
                     desktop.wait_for_timeout(500)
                 desktop.screenshot(path=str(out_dir / "egg_revealed.png"))
 
+                sample_article_slug = _pick_sample_article_slug()
+                sample_project_slug = _pick_sample_project_slug()
+
                 # Article desktop: frame TOC, sidenotes, and code block cleanly
-                desktop.goto(f"{base_url}/articles/bamboo-home-notes/", wait_until="networkidle")
-                _wait_fonts(desktop)
-                desktop.evaluate(
-                    """() => {
-                        const code = document.querySelector('.code-block');
-                        if (code) {
-                            const top = code.getBoundingClientRect().top + window.scrollY;
-                            window.scrollTo({ top: Math.max(0, top - 280), behavior: 'instant' });
-                        }
-                    }"""
-                )
-                desktop.wait_for_timeout(400)
-                desktop.screenshot(path=str(out_dir / "article_desktop.png"))
+                if sample_article_slug:
+                    desktop.goto(f"{base_url}/articles/{sample_article_slug}/", wait_until="networkidle")
+                    _wait_fonts(desktop)
+                    desktop.evaluate(
+                        """() => {
+                            const code = document.querySelector('.code-block');
+                            if (code) {
+                                const top = code.getBoundingClientRect().top + window.scrollY;
+                                window.scrollTo({ top: Math.max(0, top - 280), behavior: 'instant' });
+                            }
+                        }"""
+                    )
+                    desktop.wait_for_timeout(400)
+                    desktop.screenshot(path=str(out_dir / "article_desktop.png"))
 
                 # Articles archive desktop
                 desktop.goto(f"{base_url}/articles/", wait_until="networkidle")
@@ -240,10 +266,11 @@ def main() -> int:
                 desktop.screenshot(path=str(out_dir / "articles_archive_desktop.png"))
 
                 # Project desktop: show header, 4-column specs, and Bamboo Spine TOC
-                desktop.goto(f"{base_url}/projects/site-524070/", wait_until="networkidle")
-                _wait_fonts(desktop)
-                desktop.wait_for_timeout(400)
-                desktop.screenshot(path=str(out_dir / "project_desktop.png"))
+                if sample_project_slug:
+                    desktop.goto(f"{base_url}/projects/{sample_project_slug}/", wait_until="networkidle")
+                    _wait_fonts(desktop)
+                    desktop.wait_for_timeout(400)
+                    desktop.screenshot(path=str(out_dir / "project_desktop.png"))
 
                 # Projects archive desktop
                 desktop.goto(f"{base_url}/projects/", wait_until="networkidle")
@@ -269,24 +296,26 @@ def main() -> int:
                     errors.append("mobile: / has horizontal overflow")
                 mobile.screenshot(path=str(out_dir / "home_mobile.png"))
 
-                mobile.goto(f"{base_url}/articles/bamboo-home-notes/", wait_until="networkidle")
-                _wait_fonts(mobile)
-                sn_ref = mobile.locator('.sn-ref[data-sn="1"]')
-                sn_ref.scroll_into_view_if_needed()
-                sn_ref.click()
-                mobile.wait_for_selector("#sn-inline-1.open", timeout=4000)
-                mobile.evaluate(
-                    """() => {
-                        const inline = document.getElementById('sn-inline-1');
-                        if (inline) {
-                            inline.scrollIntoView({ behavior: 'instant', block: 'center' });
-                        }
-                    }"""
-                )
-                mobile.wait_for_timeout(350)
-                if mobile.evaluate("() => document.documentElement.scrollWidth > window.innerWidth"):
-                    errors.append("mobile: /articles/bamboo-home-notes/ has horizontal overflow")
-                mobile.screenshot(path=str(out_dir / "article_mobile.png"))
+                if sample_article_slug:
+                    mobile.goto(f"{base_url}/articles/{sample_article_slug}/", wait_until="networkidle")
+                    _wait_fonts(mobile)
+                    sn_ref = mobile.locator('.sn-ref[data-sn="1"]')
+                    if sn_ref.count() > 0:
+                        sn_ref.scroll_into_view_if_needed()
+                        sn_ref.click()
+                        mobile.wait_for_selector("#sn-inline-1.open", timeout=4000)
+                        mobile.evaluate(
+                            """() => {
+                                const inline = document.getElementById('sn-inline-1');
+                                if (inline) {
+                                    inline.scrollIntoView({ behavior: 'instant', block: 'center' });
+                                }
+                            }"""
+                        )
+                    mobile.wait_for_timeout(350)
+                    if mobile.evaluate("() => document.documentElement.scrollWidth > window.innerWidth"):
+                        errors.append(f"mobile: /articles/{sample_article_slug}/ has horizontal overflow")
+                    mobile.screenshot(path=str(out_dir / "article_mobile.png"))
 
                 # Custom 404 mobile (also assert zero horizontal overflow)
                 mobile.goto(f"{base_url}/404.html", wait_until="networkidle")
@@ -353,7 +382,18 @@ def main() -> int:
                     timeout=30000,
                 )
 
-                article_entry = _load_content_entry("articles", "bamboo-home-notes")
+                article_entry = (
+                    _load_content_entry("articles", sample_article_slug)
+                    if sample_article_slug
+                    else {
+                        "title": "示例随笔",
+                        "date": "2026-12-12",
+                        "category": "NOTE · 随笔",
+                        "summary": "用于预览验证的示例随笔。",
+                        "readingTime": "约 1 分钟",
+                        "body": "## 概览\n\n示例正文。\n",
+                    }
+                )
                 article_entry["draft"] = True
                 admin_page.set_viewport_size({"width": 720, "height": 800})
                 admin_page.evaluate(
@@ -368,7 +408,21 @@ def main() -> int:
                 admin_page.wait_for_timeout(400)
                 admin_page.screenshot(path=str(out_dir / "admin_preview_article_split.png"))
 
-                project_entry = _load_content_entry("projects", "site-524070")
+                project_entry = (
+                    _load_content_entry("projects", sample_project_slug)
+                    if sample_project_slug
+                    else {
+                        "title": "示例作品",
+                        "subtitle": "用于预览验证的示例作品",
+                        "foldedTitle": "示例作品",
+                        "summary": "用于预览验证的示例作品简介。",
+                        "year": "2026",
+                        "role": "设计与开发",
+                        "stack": "Astro · CSS",
+                        "status": "运行中",
+                        "body": "## 概览\n\n示例项目正文。\n",
+                    }
+                )
                 admin_page.set_viewport_size({"width": 1280, "height": 800})
                 admin_page.evaluate(
                     """(entry) => {

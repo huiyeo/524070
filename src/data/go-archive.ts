@@ -122,7 +122,7 @@ export const goStones: readonly GoStone[] = [
     links: [
       {
         label: '阅读本局架构设计手记 →',
-        href: '/articles/why-static-go/',
+        href: '/go/#archive-why-static-go',
         articleSlug: 'why-static-go',
         external: false,
       },
@@ -163,7 +163,7 @@ export const goArchiveArticles: readonly GoArchiveArticle[] = [
     title: '从零到公网：一台轻量 VPS 的安全加固与源站隐身',
     summary:
       '在写下第一行网站代码之前，先用最小权限、源站隐身与分层网关为 2.4G 轻量主机筑牢底座。',
-    url: '/articles/vps-hardening/',
+    url: '/go/#archive-vps-hardening',
     html: [
       '<p>在部署第一个对外网站之前，我并没有急着写页面，而是先花时间把这台 2 vCPU、2.4 GiB 内存的轻量云主机打磨成了一块可靠的“棋盘底座”。</p>',
       '<h2>一、先定边界，再谈开放</h2>',
@@ -191,7 +191,7 @@ export const goArchiveArticles: readonly GoArchiveArticle[] = [
     title: '为何落子于此：关于极简、纯静态与东方棋局的设计思考',
     summary:
       '为什么第一个对外网站选择零后端纯静态架构，并用玄墨宣纸与围棋落子来组织信息？',
-    url: '/articles/why-static-go/',
+    url: '/go/#archive-why-static-go',
     html: [
       '<p>搭建第一个对外网站时，最容易陷入的诱惑是“一步到位”：装一套重型框架、拉起数据库、写登录后台、堆满酷炫组件。但对于一台 2.4 GiB 内存的轻量主机和个人门户而言，复杂性往往不是能力，而是负债。</p>',
       '<h2>一、为什么坚持纯静态架构</h2>',

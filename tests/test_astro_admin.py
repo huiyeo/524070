@@ -1,10 +1,7 @@
 import json
-import os
 import re
-import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -16,11 +13,17 @@ if str(Path(__file__).resolve().parent) not in sys.path:
 from astro_test_helpers import (  # noqa: E402
     CHROME_BIN,
     CompactTestCase,
+    FIXTURE_ARTICLE_NEWEST_SLUG,
+    FIXTURE_ARTICLE_OLDER_SLUG,
+    FIXTURE_ARTICLE_PINNED_SLUG,
+    FIXTURE_PUBLISHED_ARTICLE_COUNT,
+    FIXTURE_PUBLISHED_PROJECT_COUNT,
     HAS_PLAYWRIGHT,
     HOME_CULM_LIMIT,
     HOME_SLATS_LIMIT,
     ROOT,
     get_shared_astro_dist,
+    get_shared_fixture_astro_site,
     load_published_articles,
     load_published_projects,
     start_static_server,
@@ -89,22 +92,28 @@ class TestAdminCmsSeam(CompactTestCase):
 
     def test_preview_renderer_matches_astro_build_for_articles_and_projects(self) -> None:
         """Verify /admin/ preview HTML matches Astro's built pages for prose, TOC, sidenotes, hero, and specs."""
-        samples = [
-            ("articles", "bamboo-home-notes"),
-            ("articles", "github-cloudflare-free-deploy"),
-            ("projects", "site-524070"),
-            ("projects", "vps-gateway"),
+        live_samples = [
+            (ROOT, self.dist_dir, "articles", a["slug"]) for a in load_published_articles()
+        ] + [
+            (ROOT, self.dist_dir, "projects", p["slug"]) for p in load_published_projects()
         ]
+        fixture_site, fixture_dist = get_shared_fixture_astro_site()
+        fixture_samples = [
+            (fixture_site, fixture_dist, "articles", FIXTURE_ARTICLE_NEWEST_SLUG),
+            (fixture_site, fixture_dist, "projects", "fixture-proj-1"),
+        ]
+        samples = live_samples + fixture_samples
         entries = []
-        for collection, slug in samples:
-            md_text = (ROOT / "src" / "content" / collection / f"{slug}.md").read_text(encoding="utf-8")
+        for site_root, dist_root, collection, slug in samples:
+            md_text = (site_root / "src" / "content" / collection / f"{slug}.md").read_text(encoding="utf-8")
             m = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n?(.*)$", md_text, re.S)
             assert m, f"Missing frontmatter in {collection}/{slug}.md"
             data = yaml.safe_load(m.group(1))
             if hasattr(data.get("date"), "isoformat"):
                 data["date"] = data["date"].isoformat()[:10]
             data["body"] = m.group(2)
-            entries.append({"collection": collection, "slug": slug, "data": data})
+            key = f"{'live' if site_root == ROOT else 'fixture'}:{collection}/{slug}"
+            entries.append({"key": key, "collection": collection, "slug": slug, "dist_root": str(dist_root), "data": data})
 
         node_script = (
             "import { buildArticleHtml, buildProjectHtml } from './src/admin/preview-template.mjs';"
@@ -112,9 +121,10 @@ class TestAdminCmsSeam(CompactTestCase):
             "const out = {};"
             "for (const e of entries) {"
             "  const fn = e.collection === 'articles' ? buildArticleHtml : buildProjectHtml;"
-            "  out[`${e.collection}/${e.slug}`] = fn(e.data);"
+            "  out[e.key] = fn(e.data);"
             "}"
-            "out['draft_banner'] = buildArticleHtml({ ...entries[0].data, draft: true });"
+            "const firstArticle = entries.find((e) => e.collection === 'articles');"
+            "out['draft_banner'] = buildArticleHtml({ ...firstArticle.data, draft: true });"
             "process.stdout.write(JSON.stringify(out));"
         )
         proc = subprocess.run(
@@ -160,10 +170,14 @@ class TestAdminCmsSeam(CompactTestCase):
             assert meta and title and subtitle, "Missing .article-hero elements"
             return (norm(meta.group(1)), norm(title.group(1)), norm(subtitle.group(1)))
 
-        for collection, slug in samples:
-            with self.subTest(entry=f"{collection}/{slug}"):
-                built = (self.dist_dir / collection / slug / "index.html").read_text(encoding="utf-8")
-                preview = rendered[f"{collection}/{slug}"]
+        for entry in entries:
+            key = entry["key"]
+            collection = entry["collection"]
+            slug = entry["slug"]
+            dist_root = Path(entry["dist_root"])
+            with self.subTest(entry=key):
+                built = (dist_root / collection / slug / "index.html").read_text(encoding="utf-8")
+                preview = rendered[key]
                 self.assertEqual(extract_nav(preview), extract_nav(built))
                 self.assertEqual(extract_hero_parts(preview), extract_hero_parts(built))
                 self.assertEqual(extract_prose(preview), extract_prose(built))
@@ -181,66 +195,11 @@ class TestAdminCmsSeam(CompactTestCase):
 
 
 class TestDraftsAndOrderingSeam(CompactTestCase):
-    """Builds an isolated copy of the site with fixture entries to exercise draft filtering and sorting."""
+    """Uses the shared isolated fixture site to exercise draft filtering, ordering, and rich media."""
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls._tmp = tempfile.TemporaryDirectory(prefix="524070-drafts-")
-        site = Path(cls._tmp.name) / "site"
-        site.mkdir()
-        for name in ("src", "public"):
-            shutil.copytree(ROOT / name, site / name)
-        for name in ("astro.config.mjs", "package.json", "tsconfig.json"):
-            shutil.copy2(ROOT / name, site / name)
-        (site / "node_modules").symlink_to(ROOT / "node_modules", target_is_directory=True)
-
-        articles = site / "src" / "content" / "articles"
-        (articles / "fixture-draft.md").write_text(
-            "---\ntitle: 草稿夹具文章\ndate: 2999-01-01\ncategory: TEST\n"
-            "summary: 不应发布\nreadingTime: ''\norder: null\ndraft: true\n---\n\n草稿正文。\n",
-            encoding="utf-8",
-        )
-        (articles / "fixture-newest.md").write_text(
-            "---\ntitle: 最新夹具文章\ndate: 2999-01-02\ncategory: TEST\n"
-            "summary: 最新\nreadingTime: ''\norder: null\ndraft: false\n---\n\n"
-            "最新正文。\n\n![竹林封面](/og-cover.png)\n\n"
-            "| 字段 | 说明 | 备注 |\n| --- | --- | --- |\n| image | 懒加载 | 自动注入 |\n",
-            encoding="utf-8",
-        )
-        (articles / "fixture-pinned.md").write_text(
-            '---\ntitle: "置顶夹具文章"\ndate: "2000-01-01"\ncategory: "TEST"\n'
-            'summary: "置顶"\norder: 1\n---\n\n置顶正文。\n',
-            encoding="utf-8",
-        )
-        (site / "src" / "content" / "projects" / "fixture-draft-project.md").write_text(
-            "---\ntitle: 草稿夹具项目\nsubtitle: 不应发布\nfoldedTitle: 草稿\nsummary: 不应发布\n"
-            "year: 2999\nrole: TEST\nstack: TEST\nstatus: TEST\nlinkUrl: ''\nlinkLabel: ''\n"
-            "order: null\ndraft: true\n---\n\n草稿项目正文。\n",
-            encoding="utf-8",
-        )
-        for idx in range(1, 5):
-            (site / "src" / "content" / "projects" / f"fixture-proj-{idx}.md").write_text(
-                f"---\ntitle: 夹具项目 {idx}\nsubtitle: 副标题 {idx}\nfoldedTitle: 夹具{idx}\n"
-                f"summary: 夹具项目简介 {idx}\nyear: {2020 + idx}\nrole: TEST\nstack: TEST\n"
-                f"status: 运行中\n---\n\n## 概览\n\n夹具项目正文 {idx}。\n",
-                encoding="utf-8",
-            )
-
-        proc = subprocess.run(
-            ["npx", "--no-install", "astro", "build"],
-            cwd=site,
-            capture_output=True,
-            text=True,
-            check=False,
-            env={**os.environ, "ASTRO_TELEMETRY_DISABLED": "1"},
-        )
-        if proc.returncode != 0:
-            raise AssertionError(f"fixture astro build failed:\n{proc.stdout}\n{proc.stderr}")
-        cls.dist_dir = site / "dist"
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls._tmp.cleanup()
+        cls.site_dir, cls.dist_dir = get_shared_fixture_astro_site()
 
     def test_drafts_are_excluded_from_pages_home_rss_and_sitemap(self) -> None:
         self.assertFalse((self.dist_dir / "articles" / "fixture-draft").exists())
@@ -254,10 +213,10 @@ class TestDraftsAndOrderingSeam(CompactTestCase):
             self.assertNotIn("草稿夹具", haystack)
 
     def test_pinned_first_then_newest_date_first(self) -> None:
-        total_published = len(load_published_articles()) + 2
+        total_published = len(load_published_articles()) + FIXTURE_PUBLISHED_ARTICLE_COUNT
         home = (self.dist_dir / "index.html").read_text(encoding="utf-8")
         culm_slugs = list(dict.fromkeys(re.findall(r'href="/articles/([\w-]+)/"', home)))
-        self.assertEqual(culm_slugs[:2], ["fixture-pinned", "fixture-newest"])
+        self.assertEqual(culm_slugs[:2], [FIXTURE_ARTICLE_PINNED_SLUG, FIXTURE_ARTICLE_NEWEST_SLUG])
         self.assertEqual(len(culm_slugs), min(total_published, HOME_CULM_LIMIT))
         if total_published > HOME_CULM_LIMIT:
             remaining = total_published - HOME_CULM_LIMIT
@@ -266,17 +225,20 @@ class TestDraftsAndOrderingSeam(CompactTestCase):
         archive = (self.dist_dir / "articles" / "index.html").read_text(encoding="utf-8")
         archive_slugs = list(dict.fromkeys(re.findall(r'href="/articles/([\w-]+)/"', archive)))
         self.assertEqual(len(archive_slugs), total_published)
-        self.assertIn("fixture-pinned", archive_slugs)
-        self.assertIn("fixture-newest", archive_slugs)
+        self.assertIn(FIXTURE_ARTICLE_PINNED_SLUG, archive_slugs)
+        self.assertIn(FIXTURE_ARTICLE_NEWEST_SLUG, archive_slugs)
 
         rss = (self.dist_dir / "rss.xml").read_text(encoding="utf-8")
         rss_slugs = re.findall(r"<link>https://524070\.xyz/articles/([\w-]+)/</link>", rss)
-        self.assertEqual(rss_slugs[:2], ["fixture-pinned", "fixture-newest"])
+        self.assertEqual(rss_slugs[:2], [FIXTURE_ARTICLE_PINNED_SLUG, FIXTURE_ARTICLE_NEWEST_SLUG])
         self.assertEqual(len(rss_slugs), total_published)
-        self.assertLess(rss_slugs.index("bamboo-home-notes"), rss_slugs.index("vps-hardening"))
+        self.assertLess(
+            rss_slugs.index(FIXTURE_ARTICLE_NEWEST_SLUG),
+            rss_slugs.index(FIXTURE_ARTICLE_OLDER_SLUG),
+        )
 
     def test_rich_media_rehype_plugin_matches_between_astro_build_and_preview(self) -> None:
-        built = (self.dist_dir / "articles" / "fixture-newest" / "index.html").read_text(encoding="utf-8")
+        built = (self.dist_dir / "articles" / FIXTURE_ARTICLE_NEWEST_SLUG / "index.html").read_text(encoding="utf-8")
         built_prose = re.search(r'<div class="prose" id="prose-body">(.*?)</div>\s*</article>', built, re.S)
         assert built_prose, "Missing #prose-body in fixture-newest"
         built_html = re.sub(r"\s+<", "<", re.sub(r">\s+", ">", re.sub(r"\s+", " ", built_prose.group(1)))).strip()
@@ -285,10 +247,10 @@ class TestDraftsAndOrderingSeam(CompactTestCase):
         self.assertIn('decoding="async"', built_html)
         self.assertIn('<div class="table-wrap"><table>', built_html)
 
-        body = (
-            "最新正文。\n\n![竹林封面](/og-cover.png)\n\n"
-            "| 字段 | 说明 | 备注 |\n| --- | --- | --- |\n| image | 懒加载 | 自动注入 |\n"
+        md_text = (self.site_dir / "src" / "content" / "articles" / f"{FIXTURE_ARTICLE_NEWEST_SLUG}.md").read_text(
+            encoding="utf-8"
         )
+        body = re.match(r"^---\r?\n.*?\r?\n---\r?\n?(.*)$", md_text, re.S).group(1)
         proc = subprocess.run(
             [
                 "node",
@@ -308,8 +270,12 @@ class TestDraftsAndOrderingSeam(CompactTestCase):
         self.assertEqual(preview_html, built_html)
 
     def test_auto_reading_time_rss_absolute_media_and_home_slats_cap(self) -> None:
-        newest_html = (self.dist_dir / "articles" / "fixture-newest" / "index.html").read_text(encoding="utf-8")
-        pinned_html = (self.dist_dir / "articles" / "fixture-pinned" / "index.html").read_text(encoding="utf-8")
+        newest_html = (self.dist_dir / "articles" / FIXTURE_ARTICLE_NEWEST_SLUG / "index.html").read_text(
+            encoding="utf-8"
+        )
+        pinned_html = (self.dist_dir / "articles" / FIXTURE_ARTICLE_PINNED_SLUG / "index.html").read_text(
+            encoding="utf-8"
+        )
         self.assertIn("阅读约 1 分钟", newest_html)
         self.assertIn("阅读约 1 分钟", pinned_html)
 
@@ -321,7 +287,7 @@ class TestDraftsAndOrderingSeam(CompactTestCase):
         self.assertEqual(len(slat_blocks), HOME_SLATS_LIMIT)
         self.assertNotIn("筹备中 · 下一件小工具", home)
 
-        total_projects = len(load_published_projects()) + 4
+        total_projects = len(load_published_projects()) + FIXTURE_PUBLISHED_PROJECT_COUNT
         projects_archive = (self.dist_dir / "projects" / "index.html").read_text(encoding="utf-8")
         project_slugs = list(dict.fromkeys(re.findall(r'href="/projects/([\w-]+)/"', projects_archive)))
         self.assertEqual(len(project_slugs), total_projects)

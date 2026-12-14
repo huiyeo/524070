@@ -1255,7 +1255,8 @@ function initGoBoard() {
     readerEl.scrollTop = 0;
     readerEl.focus({ preventScroll: true });
 
-    if (pushHistory && window.location.pathname !== art.url) {
+    const currentUrl = window.location.pathname + window.location.hash;
+    if (pushHistory && currentUrl !== art.url) {
       window.history.pushState({ slug }, "", art.url);
     }
   }
@@ -1265,7 +1266,8 @@ function initGoBoard() {
     state.readingSlug = null;
     panel.classList.remove("reading");
     panel.focus({ preventScroll: true });
-    if (pushHistory && window.location.pathname !== data.ui.homePath) {
+    const currentUrl = window.location.pathname + window.location.hash;
+    if (pushHistory && currentUrl !== data.ui.homePath) {
       window.history.pushState({}, "", data.ui.homePath);
     }
   }
@@ -1731,6 +1733,11 @@ function initGoBoard() {
       lastTs = performance.now();
       state.rafId = requestAnimationFrame(frame);
     }
+  }
+
+  const initialHashMatch = /^#archive-([\w-]+)$/.exec(window.location.hash);
+  if (initialHashMatch) {
+    openArticle(initialHashMatch[1], false);
   }
 
   window.__boardReady = true;

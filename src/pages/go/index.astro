@@ -155,6 +155,15 @@ const payloadJson = JSON.stringify(goBoardPayload).replace(/<\//g, '<\\/');
           </section>
         ))
       }
+      {
+        goArchiveArticles.map((art) => (
+          <article id={`archive-${art.slug}`} class="archive-article">
+            <h2>{art.title}</h2>
+            <p class="article-date">{art.date}</p>
+            <div class="article-prose" set:html={art.html} />
+          </article>
+        ))
+      }
     </main>
   </div>
 

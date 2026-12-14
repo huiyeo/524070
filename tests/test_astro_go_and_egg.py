@@ -133,7 +133,7 @@ class TestAstroGoAndEggBuildSeam(CompactTestCase):
         self.assertIn("彩蛋", portal_stone["body"])
         self.assertTrue(
             any(
-                ln.get("articleSlug") == "why-static-go" and ln.get("href") == "/articles/why-static-go/"
+                ln.get("articleSlug") == "why-static-go" and ln.get("href") == "/go/#archive-why-static-go"
                 for ln in portal_stone.get("links", [])
             ),
             f"Expected portal stone link to why-static-go, got {portal_stone.get('links')}",
@@ -142,7 +142,8 @@ class TestAstroGoAndEggBuildSeam(CompactTestCase):
         article_slugs = [a["slug"] for a in payload["articles"]]
         self.assertEqual(article_slugs, ["vps-hardening", "why-static-go"])
         for art in payload["articles"]:
-            self.assertEqual(art["url"], f"/articles/{art['slug']}/")
+            self.assertEqual(art["url"], f"/go/#archive-{art['slug']}")
+            self.assertIn(f'id="archive-{art["slug"]}"', go_html)
             self.assertTrue(art["html"].strip())
 
         # Pre-baked shader samplers, constant parity, and WebGL1 pow() guards in built board.js
@@ -188,7 +189,7 @@ class TestAstroGoAndEggBuildSeam(CompactTestCase):
 
         # Zero broken root-relative links in /go/index.html
         for m in re.finditer(r'(?:href|src)="(/[^"]*)"', go_html):
-            target = m.group(1)
+            target = m.group(1).split("#", 1)[0].split("?", 1)[0]
             resolved = (
                 self.dist_dir / "index.html"
                 if target == "/"
@@ -358,7 +359,9 @@ class TestAstroGoAndEggBrowserSeam(CompactTestCase):
                 polling=100,
                 timeout=10000,
             )
-            self.assertIn("/articles/", urlparse(page.url).path)
+            parsed_url = urlparse(page.url)
+            self.assertEqual(parsed_url.path, "/go/")
+            self.assertTrue(parsed_url.fragment.startswith("archive-"))
             self.assertTrue(page.evaluate("document.getElementById('article-reader').contains(document.activeElement)"))
 
             # History coherence path 1: Escape restores /go/
@@ -369,6 +372,7 @@ class TestAstroGoAndEggBrowserSeam(CompactTestCase):
                 timeout=10000,
             )
             self.assertEqual(urlparse(page.url).path, "/go/")
+            self.assertEqual(urlparse(page.url).fragment, "")
 
             # History coherence path 2: Browser back button restores /go/
             page.locator("#panel-list a").first.click()
@@ -377,7 +381,7 @@ class TestAstroGoAndEggBrowserSeam(CompactTestCase):
                 polling=100,
                 timeout=10000,
             )
-            self.assertIn("/articles/", urlparse(page.url).path)
+            self.assertTrue(urlparse(page.url).fragment.startswith("archive-"))
             page.go_back()
             page.wait_for_function(
                 "() => !document.getElementById('panel').classList.contains('reading')",
@@ -385,6 +389,7 @@ class TestAstroGoAndEggBrowserSeam(CompactTestCase):
                 timeout=10000,
             )
             self.assertEqual(urlparse(page.url).path, "/go/")
+            self.assertEqual(urlparse(page.url).fragment, "")
 
             # History coherence path 3: Picking up another stone (portal) directly while reading restores /go/
             page.locator("#panel-list a").first.click()
@@ -393,7 +398,7 @@ class TestAstroGoAndEggBrowserSeam(CompactTestCase):
                 polling=100,
                 timeout=10000,
             )
-            self.assertIn("/articles/", urlparse(page.url).path)
+            self.assertTrue(urlparse(page.url).fragment.startswith("archive-"))
             portal_btn = page.locator('#stones-nav button[data-stone="portal"]')
             portal_btn.focus()
             page.keyboard.press("Enter")
@@ -403,6 +408,7 @@ class TestAstroGoAndEggBrowserSeam(CompactTestCase):
                 timeout=10000,
             )
             self.assertEqual(urlparse(page.url).path, "/go/")
+            self.assertEqual(urlparse(page.url).fragment, "")
             portal_body = page.locator("#panel-body").text_content() or ""
             self.assertIn("竹下", portal_body)
             self.assertIn("彩蛋", portal_body)
@@ -414,7 +420,8 @@ class TestAstroGoAndEggBrowserSeam(CompactTestCase):
                 polling=100,
                 timeout=10000,
             )
-            self.assertEqual(urlparse(page.url).path, "/articles/why-static-go/")
+            self.assertEqual(urlparse(page.url).path, "/go/")
+            self.assertEqual(urlparse(page.url).fragment, "archive-why-static-go")
             page.locator("#brand-reset").click()
             page.wait_for_function(
                 "() => !document.getElementById('panel').classList.contains('open') && !document.getElementById('panel').classList.contains('reading')",
@@ -422,6 +429,7 @@ class TestAstroGoAndEggBrowserSeam(CompactTestCase):
                 timeout=10000,
             )
             self.assertEqual(urlparse(page.url).path, "/go/")
+            self.assertEqual(urlparse(page.url).fragment, "")
 
             # Sound toggle starts muted, toggles on, and persists across reload
             sound_btn = page.locator("#sound-toggle")
@@ -451,10 +459,11 @@ class TestAstroGoAndEggBrowserSeam(CompactTestCase):
                 polling=100,
                 timeout=10000,
             )
-            self.assertIn("/articles/", urlparse(page.url).path)
+            self.assertTrue(urlparse(page.url).fragment.startswith("archive-"))
 
             page.locator("#plain-toggle").click()
             self.assertEqual(urlparse(page.url).path, "/go/")
+            self.assertEqual(urlparse(page.url).fragment, "")
             self.assertFalse(page.evaluate("document.documentElement.classList.contains('board-live')"))
             self.assertFalse(page.evaluate("document.getElementById('panel').classList.contains('reading')"))
             self.assertTrue(page.locator("main.sections").is_visible())

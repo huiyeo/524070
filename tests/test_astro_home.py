@@ -14,11 +14,14 @@ from astro_test_helpers import (  # noqa: E402
     CompactTestCase,
     HAS_PLAYWRIGHT,
     HOME_CULM_LIMIT,
+    HOME_SLATS_LIMIT,
     ROOT,
     assert_zero_broken_root_relative_links,
     attach_strict_listeners,
+    expected_home_slat_count,
     get_shared_astro_dist,
     load_published_articles,
+    load_published_projects,
     start_static_server,
     sync_playwright,
 )
@@ -458,16 +461,17 @@ class TestAstroHomeBrowserSeam(CompactTestCase):
                 "home",
             )
 
-            page.goto(f"{self.base_url}/articles/bamboo-home-notes/", wait_until="networkidle")
-            assert_zero_motion(
-                [
+            published_articles = load_published_articles()
+            if published_articles:
+                page.goto(f"{self.base_url}/articles/{published_articles[0]['slug']}/", wait_until="networkidle")
+                article_selectors = [
                     ".back-grove",
                     ".back-arrow",
                     ".toc-item",
-                    ".pager-card",
-                ],
-                "article",
-            )
+                ]
+                if len(published_articles) >= 2:
+                    article_selectors.append(".pager-card")
+                assert_zero_motion(article_selectors, "article")
 
             page.goto(f"{self.base_url}/go/", wait_until="networkidle")
             assert_zero_motion(
@@ -504,10 +508,12 @@ class TestAstroHomeBrowserSeam(CompactTestCase):
                 opacity = stone.evaluate("el => getComputedStyle(el).opacity")
                 self.assertEqual(opacity, "1", f"Stepping stone {idx} opacity={opacity} without JS")
 
-            # All 3 bamboo slats rendered stacked & open so every project link is readable and clickable
+            # All bamboo slats rendered stacked & open so every project link is readable and clickable
+            published_projects = load_published_projects()
+            expected_slats = expected_home_slat_count(len(published_projects))
             slats = page.locator("#bamboo-slats .bamboo-slat")
-            self.assertEqual(slats.count(), 3)
-            for idx in range(3):
+            self.assertEqual(slats.count(), expected_slats)
+            for idx in range(expected_slats):
                 panel = slats.nth(idx).locator(".slat-open")
                 self.assertTrue(panel.is_visible(), f"Bamboo slat {idx} panel hidden without JS")
                 panel_styles = panel.evaluate(
@@ -518,15 +524,17 @@ class TestAstroHomeBrowserSeam(CompactTestCase):
                 self.assertEqual(panel_styles["visibility"], "visible")
                 self.assertEqual(panel_styles["clipPath"], "none")
 
-            link_0 = page.locator('#bamboo-slats a.slat-link[href="/projects/site-524070/"]')
-            link_1 = page.locator('#bamboo-slats a.slat-link[href="/projects/vps-gateway/"]')
-            self.assertTrue(link_0.is_visible(), "First project slat link hidden without JS")
-            self.assertTrue(link_1.is_visible(), "Second project slat link hidden without JS")
+            shown_projects = published_projects[:HOME_SLATS_LIMIT]
+            for proj in shown_projects:
+                link = page.locator(f'#bamboo-slats a.slat-link[href="/projects/{proj["slug"]}/"]')
+                self.assertTrue(link.is_visible(), f"Project slat link {proj['slug']} hidden without JS")
 
-            # Clicking second slat link navigates cleanly even without JS
-            link_1.click()
-            page.wait_for_url(f"{self.base_url}/projects/vps-gateway/", timeout=5000)
-            self.assertIn("轻量 VPS 安全底座与网关", page.locator("h1.article-title").inner_text())
+            # Clicking first project slat link navigates cleanly even without JS
+            if shown_projects:
+                first_proj = shown_projects[0]
+                page.locator(f'#bamboo-slats a.slat-link[href="/projects/{first_proj["slug"]}/"]').click()
+                page.wait_for_url(f"{self.base_url}/projects/{first_proj['slug']}/", timeout=5000)
+                self.assertIn(first_proj["title"], page.locator("h1.article-title").inner_text())
 
             # Return to home and verify growing culm items are readable at full opacity without JS
             page.goto(f"{self.base_url}/", wait_until="networkidle")
