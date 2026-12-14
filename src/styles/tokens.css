@@ -15,6 +15,22 @@
   --border-ui: #8AA684;      /* 竹节强调线 */
   --border-inner: #DCE6D7;   /* 内部细分隔线 */
 
+  /* Paper depth & translucent surfaces */
+  --surface-paper-soft: rgba(247, 249, 244, 0.76);
+  --surface-header-scrolled: rgba(247, 249, 244, 0.88);
+  --border-paper: rgba(196, 211, 189, 0.72);
+  --shadow-paper:
+    0 1px 2px rgba(27, 45, 31, 0.04),
+    0 10px 28px -16px rgba(27, 45, 31, 0.09);
+  --shadow-paper-hover:
+    0 2px 6px rgba(27, 45, 31, 0.06),
+    0 16px 36px -16px rgba(27, 45, 31, 0.14);
+
+  /* 3-step body typography scale (hero h1 & navbar wordmark exempt) */
+  --text-heading: clamp(1.5rem, 2.6vw, 1.875rem);
+  --text-body: 1rem;
+  --text-sm: 0.875rem;
+
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-breeze: cubic-bezier(0.45, 0.05, 0.55, 0.95);
 }
@@ -36,6 +52,8 @@ body {
   background: var(--bg-canvas);
   color: var(--ink-primary);
   font-family: "LXGW WenKai Screen", "LXGW WenKai", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-size: var(--text-body);
+  line-height: 1.75;
   overflow-x: hidden;
 }
 
@@ -76,6 +94,10 @@ button {
   font-family: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
 }
 
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
 .container {
   max-width: 1120px;
   margin: 0 auto;
@@ -100,7 +122,7 @@ button {
   display: block;
   transform: translateY(108%);
   opacity: 0;
-  transition: transform 1.0s var(--ease-out-expo), opacity 0.75s ease;
+  transition: transform 0.9s var(--ease-out-expo), opacity 0.65s ease;
 }
 
 .is-visible .reveal-line {
@@ -108,23 +130,23 @@ button {
   opacity: 1;
 }
 
-.d-1 { transition-delay: 0.08s; }
-.d-2 { transition-delay: 0.22s; }
-.d-3 { transition-delay: 0.36s; }
-.d-4 { transition-delay: 0.48s; }
+.d-1 { transition-delay: 0.06s; }
+.d-2 { transition-delay: 0.16s; }
+.d-3 { transition-delay: 0.28s; }
+.d-4 { transition-delay: 0.38s; }
 
 .roll-link {
   position: relative;
   display: inline-block;
   overflow: hidden;
-  height: 1.35em;
-  line-height: 1.35em;
+  height: 1.4em;
+  line-height: 1.4em;
   vertical-align: middle;
 }
 
 .roll-link span {
   display: block;
-  transition: transform 0.42s var(--ease-out-expo);
+  transition: transform 0.24s var(--ease-out-expo);
 }
 
 .roll-link span:last-child {
