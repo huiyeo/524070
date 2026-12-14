@@ -30,3 +30,4 @@ status: accepted
 - 后台上传的图片存放在 `public/images/uploads/`，原样随静态资源分发。
 - 编辑器脚本从 jsDelivr 加载，失败时回退到 unpkg；升级版本时需同时更新版本号与 SRI 哈希。
 - `/admin/` 预览脚本打包了 unified、Shiki（JS 正则引擎与常用语言）以及内联站点 CSS，仅在 `/admin/` 加载，对线上公开页面零开销；`tests/test_astro_admin.py` 会直接对比预览渲染输出与 Astro 构建产物，防止两边漂移。
+- CMS 增删任意文章或项目均不得破坏站内链接或测试套件：`/go/` 时光机归档使用页内锚点（`/go/#archive-<slug>`）独立自包含，线上测试保持内容无关，依赖特定内容形态的回归测试统一运行在 `tests/astro_test_helpers.py` 的隔离夹具构建上，并由 `scripts/check.sh` 静态守卫禁止硬编码线上内容 slug。

@@ -21,7 +21,7 @@ import yaml
 try:
     from playwright.sync_api import sync_playwright
 
-    HAS_PLAYWRIGHT = True
+    HAS_PLAYWRIGHT = os.environ.get("SKIP_SEAM2") != "1"
 except ImportError:
     sync_playwright = None
     HAS_PLAYWRIGHT = False

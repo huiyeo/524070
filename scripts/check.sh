@@ -9,9 +9,10 @@ MODE="all"
 for arg in "$@"; do
   case "${arg}" in
     --build-only) MODE="build" ;;
+    --seam1-only) MODE="seam1" ;;
     --test-only) MODE="test" ;;
     *)
-      echo "Usage: $0 [--build-only | --test-only]" >&2
+      echo "Usage: $0 [--build-only | --seam1-only | --test-only]" >&2
       exit 2
       ;;
   esac
@@ -27,7 +28,7 @@ if [[ -z "${PYTHON:-}" ]]; then
   fi
 fi
 
-if [[ "${MODE}" != "test" ]]; then
+if [[ "${MODE}" != "test" && "${MODE}" != "seam1" ]]; then
 echo "[1/5] Checking shell script syntax..."
 bash -n scripts/check.sh scripts/setup-cloudflare-deploy.sh .githooks/pre-commit
 
@@ -103,7 +104,26 @@ for wf in workflows:
                 f"{wf}:{idx} uses actions/checkout@v{m.group(1)}; SHA-256 repo requires @v7+"
             )
 
-print(f"  GLSL ({len(shader_blocks)} shaders) and workflow checks passed.")
+# 4. Verify non-content code, tests, and scripts never hardcode live CMS content route slugs
+route_re = re.compile(r"/(?:articles|projects)/([a-z0-9][a-z0-9-]*)/")
+scan_exts = {".astro", ".ts", ".js", ".mjs", ".py", ".css", ".html"}
+for root_dir in (Path("src"), Path("public"), Path("tests"), Path("scripts")):
+    if not root_dir.is_dir():
+        continue
+    for path in sorted(root_dir.rglob("*")):
+        if not path.is_file() or path.suffix not in scan_exts:
+            continue
+        if path.is_relative_to(Path("src/content")):
+            continue
+        for idx, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            for m in route_re.finditer(line):
+                if not m.group(1).startswith("fixture-"):
+                    raise SystemExit(
+                        f"{path}:{idx} hardcodes CMS content route '{m.group(0)}'; "
+                        "use dynamic content loading or a 'fixture-*' entry from get_shared_fixture_astro_site()"
+                    )
+
+print(f"  GLSL ({len(shader_blocks)} shaders), workflow, and CMS-slug checks passed.")
 PY
 
 echo "[4/5] Running Astro type check and static build..."
@@ -111,6 +131,10 @@ npm run check && npm run build
 fi
 
 if [[ "${MODE}" != "build" ]]; then
+if [[ "${MODE}" == "seam1" ]]; then
+echo "[5/5] Running Seam 1 test suite (skipping browser Seam 2)..."
+SKIP_SEAM2=1 ASTRO_TEST_DIST="${ROOT}/dist" "${PYTHON}" -m unittest discover -s tests -v
+else
 echo "[5/5] Running Seam 1 + Seam 2 test suite..."
 if [[ -n "${CI:-}" || "${REQUIRE_SEAM2:-0}" == "1" ]]; then
   "${PYTHON}" - <<'PY'
@@ -125,4 +149,5 @@ if not HAS_PLAYWRIGHT or not CHROME_BIN:
 PY
 fi
 ASTRO_TEST_DIST="${ROOT}/dist" "${PYTHON}" -m unittest discover -s tests -v
+fi
 fi
