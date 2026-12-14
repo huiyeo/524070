@@ -42,7 +42,7 @@ export function renderToc(headings) {
       return `<li class="${cls}" data-toc="${escapeHtml(h.slug)}">${TOC_LEAF_SVG}<a href="#${escapeHtml(h.slug)}">${escapeHtml(h.text)}</a></li>`;
     })
     .join('');
-  return `<div class="toc-box"><div class="toc-label font-mono">Bamboo Spine · 竹节目录</div><div class="toc-spine-wrap" id="toc-spine"><div class="toc-track" aria-hidden="true"></div><div class="toc-fill" id="toc-fill" aria-hidden="true"></div><ul class="toc-list">${lis}</ul></div></div>`;
+  return `<div class="toc-box"><div class="toc-label">竹节目录</div><div class="toc-spine-wrap" id="toc-spine"><div class="toc-track" aria-hidden="true"></div><div class="toc-fill" id="toc-fill" aria-hidden="true"></div><ul class="toc-list">${lis}</ul></div></div>`;
 }
 
 export function renderMobileToc(headings) {
@@ -54,7 +54,7 @@ export function renderMobileToc(headings) {
       return `<li class="${cls}"><a href="#${escapeHtml(h.slug)}">${escapeHtml(h.text)}</a></li>`;
     })
     .join('');
-  return `<details class="mobile-toc"><summary class="mobile-toc-summary font-mono"><span class="mobile-toc-label">竹节目录</span><span class="mobile-toc-meta"><span>${items.length} 节</span><span class="mobile-toc-chevron" aria-hidden="true">▾</span></span></summary><ol class="mobile-toc-list">${lis}</ol></details>`;
+  return `<details class="mobile-toc"><summary class="mobile-toc-summary tabular-nums"><span class="mobile-toc-label">竹节目录</span><span class="mobile-toc-meta"><span>${items.length} 节</span><span class="mobile-toc-chevron" aria-hidden="true">▾</span></span></summary><ol class="mobile-toc-list">${lis}</ol></details>`;
 }
 
 export function renderSidenotes(sidenotes) {
@@ -62,10 +62,10 @@ export function renderSidenotes(sidenotes) {
   const cards = sidenotes
     .map(
       (sn) =>
-        `<div class="sn-card" data-sn-rail="${sn.num}"><span class="sn-card-num font-mono">[${sn.num}]</span><span class="sn-card-body">${sn.html}</span></div>`
+        `<div class="sn-card" data-sn-rail="${sn.num}"><span class="sn-card-num tabular-nums">[${sn.num}]</span><span class="sn-card-body">${sn.html}</span></div>`
     )
     .join('');
-  return `<div class="sidenotes-box" aria-label="竹叶边注"><div class="toc-label font-mono sidenotes-title">Sidenotes · 竹叶边注</div>${cards}</div>`;
+  return `<div class="sidenotes-box" aria-label="竹叶边注"><div class="toc-label sidenotes-title">竹叶边注</div>${cards}</div>`;
 }
 
 export function renderProjectSpecs({ year, role, stack, status, linkUrl, linkLabel }) {
@@ -75,16 +75,16 @@ export function renderProjectSpecs({ year, role, stack, status, linkUrl, linkLab
     : '';
   const item = (label, value) =>
     `<div class="spec-item"><dt class="spec-label">${label}</dt><dd class="spec-val">${value}</dd></div>`;
-  return `<dl class="project-specs font-mono">${item('时间', escapeHtml(year))}${item('定位', escapeHtml(role))}${item('技术栈', escapeHtml(stack))}${item('状态', `<span>${escapeHtml(status)}</span>${link}`)}</dl>`;
+  return `<dl class="project-specs tabular-nums">${item('时间', escapeHtml(year))}${item('定位', escapeHtml(role))}${item('技术栈', escapeHtml(stack))}${item('状态', `<span>${escapeHtml(status)}</span>${link}`)}</dl>`;
 }
 
 function renderPage({ draft, navExtra = '', meta, title, subtitle, heroExtra = '', body, railLabel }) {
   const { html, headings, sidenotes } = renderMarkdown(body);
   const rail = railLabel ?? (sidenotes.length > 0 ? '竹节目录与边注' : '竹节目录');
   const banner = draft
-    ? `<div class="preview-draft-banner font-mono" role="status">草稿 · 不会发布到网站、首页与 RSS</div>`
+    ? `<div class="preview-draft-banner" role="status">草稿 · 不会发布到网站、首页与 RSS</div>`
     : '';
-  return `<div class="top-progress" aria-hidden="true"><div class="top-progress-fill" id="top-progress-fill"></div></div><header class="site-header"><div class="container reading-container"><div class="nav-bar"><a href="/" class="back-grove font-mono"><span class="back-arrow" aria-hidden="true">←</span><span>回到竹林 · ${SITE_DOMAIN}</span></a>${navExtra}</div></div></header><main class="container reading-container">${banner}<section class="article-hero">${CORNER_BRANCH}<div class="article-meta font-mono">${meta}</div><h1 class="article-title font-serif">${escapeHtml(title || '（未命名）')}</h1><p class="article-subtitle">${escapeHtml(subtitle)}</p>${heroExtra}</section>${renderMobileToc(headings)}<div class="reading-grid"><article class="prose-sheet"><div class="prose" id="prose-body">${html}</div></article><aside class="side-rail" aria-label="${rail}">${renderToc(headings)}${renderSidenotes(sidenotes)}</aside></div><footer class="grove-footer"><div class="footer-brand">${EMBLEM}<span class="font-mono">${SITE_COPYRIGHT}</span></div><a href="/" class="back-grove font-mono">回到竹林 ↑</a></footer></main>`;
+  return `<div class="top-progress" aria-hidden="true"><div class="top-progress-fill" id="top-progress-fill"></div></div><header class="site-header"><div class="container reading-container"><div class="nav-bar"><a href="/" class="back-grove"><span class="back-arrow" aria-hidden="true">←</span><span>回到竹林 · ${SITE_DOMAIN}</span></a>${navExtra}</div></div></header><main class="container reading-container">${banner}<section class="article-hero">${CORNER_BRANCH}<h1 class="article-title font-serif">${escapeHtml(title || '（未命名）')}</h1><div class="article-meta tabular-nums">${meta}</div><p class="article-subtitle">${escapeHtml(subtitle)}</p>${heroExtra}</section>${renderMobileToc(headings)}<div class="reading-grid"><article class="prose-sheet"><div class="prose" id="prose-body">${html}</div></article><aside class="side-rail" aria-label="${rail}">${renderToc(headings)}${renderSidenotes(sidenotes)}</aside></div><footer class="grove-footer"><div class="footer-brand">${EMBLEM}<span class="tabular-nums">${SITE_COPYRIGHT}</span></div><a href="/" class="back-grove">回到竹林 ↑</a></footer></main>`;
 }
 
 /** 对应 src/pages/articles/[slug].astro */
@@ -94,11 +94,11 @@ export function buildArticleHtml(data) {
   const categoryHref = `/articles/?cat=${encodeURIComponent(category)}`;
   const readingTime = resolveReadingTime(data.readingTime, data.body);
   const meta =
-    `<a href="${escapeHtml(categoryHref)}" class="meta-pill">${escapeHtml(category)}</a><time datetime="${escapeHtml(date)}">${escapeHtml(date.replaceAll('-', '.'))}</time>` +
-    (readingTime ? `<span>·</span><span>阅读${escapeHtml(readingTime)}</span>` : '');
+    `<a href="${escapeHtml(categoryHref)}" class="meta-category">${escapeHtml(category)}</a><span aria-hidden="true">·</span><time datetime="${escapeHtml(date)}">${escapeHtml(date.replaceAll('-', '.'))}</time>` +
+    (readingTime ? `<span aria-hidden="true">·</span><span>阅读${escapeHtml(readingTime)}</span>` : '');
   return renderPage({
     draft: Boolean(data.draft),
-    navExtra: `<a href="/articles/" class="nav-archive-link font-mono"><span>全部随笔</span><span class="nav-archive-arrow" aria-hidden="true">→</span></a>`,
+    navExtra: `<a href="/articles/" class="nav-archive-link"><span>全部随笔</span><span class="nav-archive-arrow" aria-hidden="true">→</span></a>`,
     meta,
     title: text(data.title),
     subtitle: text(data.summary),
@@ -113,8 +113,8 @@ export function buildProjectHtml(data) {
   const role = text(data.role);
   return renderPage({
     draft: Boolean(data.draft),
-    navExtra: `<a href="/projects/" class="nav-archive-link font-mono"><span>全部作品</span><span class="nav-archive-arrow" aria-hidden="true">→</span></a>`,
-    meta: `<span class="meta-pill">PROJECT · 作品详述</span><span>${escapeHtml(year)}</span><span>·</span><span>${escapeHtml(role)}</span>`,
+    navExtra: `<a href="/projects/" class="nav-archive-link"><span>全部作品</span><span class="nav-archive-arrow" aria-hidden="true">→</span></a>`,
+    meta: `<span>${escapeHtml(year)}</span><span aria-hidden="true">·</span><span>${escapeHtml(role)}</span>`,
     title: text(data.title),
     subtitle: text(data.subtitle),
     heroExtra: renderProjectSpecs({

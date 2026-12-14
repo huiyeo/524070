@@ -63,20 +63,21 @@ const articleJsonLd = {
   sidenotes={sidenotes}
   railLabel="文章目录与边注"
 >
-  <a slot="nav-extra" href="/articles/" class="nav-archive-link font-mono">
+  <a slot="nav-extra" href="/articles/" class="nav-archive-link">
     <span>全部随笔</span>
     <span class="nav-archive-arrow" aria-hidden="true">→</span>
   </a>
 
   <Fragment slot="meta">
-    <a href={`/articles/?cat=${encodeURIComponent(entry.data.category)}`} class="meta-pill">
+    <a href={`/articles/?cat=${encodeURIComponent(entry.data.category)}`} class="meta-category">
       {entry.data.category}
     </a>
+    <span aria-hidden="true">·</span>
     <time datetime={entry.data.date}>{formattedDate}</time>
     {
       readingTime && (
         <>
-          <span>·</span>
+          <span aria-hidden="true">·</span>
           <span>阅读{readingTime}</span>
         </>
       )
@@ -90,13 +91,13 @@ const articleJsonLd = {
       <nav slot="after-reading" class="pager-grid" aria-label="翻阅其他文章">
         {prevArticle && (
           <a href={`/articles/${prevArticle.id}/`} class="pager-card prev">
-            <div class="pager-dir font-mono">← 上一篇</div>
+            <div class="pager-dir">← 上一篇</div>
             <div class="pager-title font-serif">{prevArticle.data.title}</div>
           </a>
         )}
         {nextArticle && (
           <a href={`/articles/${nextArticle.id}/`} class="pager-card next">
-            <div class="pager-dir font-mono">下一篇 →</div>
+            <div class="pager-dir">下一篇 →</div>
             <div class="pager-title font-serif">{nextArticle.data.title}</div>
           </a>
         )}

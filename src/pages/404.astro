@@ -17,7 +17,7 @@ const pageDescription = `此径深处无路，可返回 ${site.domain} 竹林首
   <div class="not-found-shell">
     <header class="nf-header">
       <div class="container nf-container">
-        <a href="/" class="nf-back font-mono">
+        <a href="/" class="nf-back">
           <span class="nf-back-arrow" aria-hidden="true">←</span>
           <span>回到竹林 · {site.domain}</span>
         </a>
@@ -27,19 +27,18 @@ const pageDescription = `此径深处无路，可返回 ${site.domain} 竹林首
     <main class="container nf-container nf-main">
       <section class="nf-card" aria-labelledby="nf-title">
         <Fragment set:html={cornerBranchHtml} />
-        <div class="nf-kicker font-mono">404 · NOT FOUND</div>
         <h1 class="nf-title font-serif" id="nf-title">林深迷径，此处无页</h1>
         <p class="nf-desc">
           你访问的链接可能已迁移、拼写有误，或对应文章暂处于草稿状态。可以从竹林首页重新出发，或前往随笔归档翻阅已发布的内容。
         </p>
-        <div class="nf-actions font-mono">
-          <a href="/" class="nf-btn nf-btn-primary">
+        <div class="nf-actions">
+          <a href="/" class="nf-btn-primary">
             <span aria-hidden="true">←</span>
             <span>回到竹林首页</span>
           </a>
-          <a href="/articles/" class="nf-btn nf-btn-secondary">
+          <a href="/articles/" class="nf-secondary-link">
             <span>浏览全部随笔</span>
-            <span aria-hidden="true">→</span>
+            <span class="nf-secondary-arrow" aria-hidden="true">→</span>
           </a>
         </div>
       </section>
@@ -48,7 +47,7 @@ const pageDescription = `此径深处无路，可返回 ${site.domain} 竹林首
     <footer class="container nf-container nf-footer">
       <div class="nf-footer-brand">
         <BambooEmblem width={24} height={28} />
-        <span class="font-mono">{site.copyright}</span>
+        <span class="tabular-nums">{site.copyright}</span>
       </div>
     </footer>
   </div>
@@ -68,16 +67,17 @@ const pageDescription = `此径深处无路，可返回 ${site.domain} 竹林首
 
   .nf-header {
     padding: 24px 0;
-    border-bottom: 1px solid rgba(61, 107, 68, 0.16);
+    border-bottom: 1px solid rgba(61, 107, 68, 0.14);
   }
 
   .nf-back {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    font-size: 0.86rem;
+    font-size: var(--text-sm);
+    font-weight: 500;
     color: var(--ink-primary);
-    transition: color 0.25s ease;
+    transition: color 0.18s var(--ease-out-expo);
   }
 
   .nf-back:hover {
@@ -86,7 +86,7 @@ const pageDescription = `此径深处无路，可返回 ${site.domain} 竹林首
 
   .nf-back-arrow {
     display: inline-block;
-    transition: transform 0.3s var(--ease-out-expo);
+    transition: transform 0.22s var(--ease-out-expo);
   }
 
   .nf-back:hover .nf-back-arrow {
@@ -106,8 +106,9 @@ const pageDescription = `此径深处无路，可返回 ${site.domain} 竹林首
     width: 100%;
     overflow: hidden;
     background: var(--bg-panel);
-    border: 1px solid var(--border-soft);
+    border: 1px solid var(--border-paper);
     border-radius: 14px;
+    box-shadow: var(--shadow-paper);
     padding: 52px 52px 46px;
   }
 
@@ -118,24 +119,16 @@ const pageDescription = `此径深处无路，可返回 ${site.domain} 竹林首
     width: 220px;
     height: 175px;
     pointer-events: none;
-    opacity: 0.18;
-  }
-
-  .nf-kicker {
-    position: relative;
-    z-index: 2;
-    font-size: 0.78rem;
-    letter-spacing: 0.14em;
-    color: var(--accent);
-    margin-bottom: 14px;
+    opacity: 0.16;
   }
 
   .nf-title {
     position: relative;
     z-index: 2;
-    font-size: clamp(1.75rem, 4vw, 2.4rem);
+    font-size: clamp(1.875rem, 4vw, 2.4rem);
     font-weight: 500;
-    line-height: 1.35;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
     color: var(--ink-primary);
     margin-bottom: 16px;
   }
@@ -143,7 +136,7 @@ const pageDescription = `此径深处无路，可返回 ${site.domain} 竹林首
   .nf-desc {
     position: relative;
     z-index: 2;
-    font-size: 0.98rem;
+    font-size: var(--text-body);
     line-height: 1.85;
     color: var(--ink-muted);
     max-width: 48ch;
@@ -154,46 +147,56 @@ const pageDescription = `此径深处无路，可返回 ${site.domain} 竹林首
     position: relative;
     z-index: 2;
     display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-
-  .nf-btn {
-    display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 18px;
-    border-radius: 999px;
-    font-size: 0.84rem;
-    border: 1px solid var(--border-soft);
-    transition:
-      background-color 0.2s ease,
-      border-color 0.2s ease,
-      color 0.2s ease,
-      transform 0.25s var(--ease-out-expo);
+    flex-wrap: wrap;
+    gap: 22px;
   }
 
   .nf-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border-radius: 999px;
+    font-size: var(--text-sm);
+    font-weight: 500;
     background: var(--accent);
-    border-color: var(--accent);
     color: var(--bg-panel);
+    transition:
+      background-color 0.2s var(--ease-out-expo),
+      transform 0.2s var(--ease-out-expo);
   }
 
   .nf-btn-primary:hover {
     background: var(--ink-primary);
-    border-color: var(--ink-primary);
     transform: translateY(-1px);
   }
 
-  .nf-btn-secondary {
-    background: var(--bg-tinted);
-    color: var(--ink-primary);
+  .nf-secondary-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--text-sm);
+    color: var(--ink-muted);
+    border-bottom: 1px solid transparent;
+    padding: 4px 0;
+    transition:
+      color 0.18s var(--ease-out-expo),
+      border-color 0.18s var(--ease-out-expo);
   }
 
-  .nf-btn-secondary:hover {
-    border-color: var(--accent);
-    background: var(--bamboo-tender);
-    transform: translateY(-1px);
+  .nf-secondary-link:hover {
+    color: var(--accent);
+    border-bottom-color: rgba(61, 107, 68, 0.45);
+  }
+
+  .nf-secondary-arrow {
+    display: inline-block;
+    transition: transform 0.2s var(--ease-out-expo);
+  }
+
+  .nf-secondary-link:hover .nf-secondary-arrow {
+    transform: translateX(3px);
   }
 
   .nf-footer {
@@ -206,7 +209,7 @@ const pageDescription = `此径深处无路，可返回 ${site.domain} 竹林首
     display: inline-flex;
     align-items: center;
     gap: 12px;
-    font-size: 0.82rem;
+    font-size: var(--text-sm);
     color: var(--ink-muted);
   }
 
@@ -226,10 +229,12 @@ const pageDescription = `此径深处无路，可返回 ${site.domain} 竹林首
     .nf-back:hover,
     .nf-back-arrow,
     .nf-back:hover .nf-back-arrow,
-    .nf-btn,
-    .nf-btn:hover,
+    .nf-btn-primary,
     .nf-btn-primary:hover,
-    .nf-btn-secondary:hover {
+    .nf-secondary-link,
+    .nf-secondary-link:hover,
+    .nf-secondary-arrow,
+    .nf-secondary-link:hover .nf-secondary-arrow {
       transition: none;
       transform: none;
     }

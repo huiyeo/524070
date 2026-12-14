@@ -60,11 +60,11 @@ const archiveJsonLd = {
   <header class="archive-header">
     <div class="container archive-container">
       <div class="archive-nav">
-        <a href="/" class="archive-back font-mono">
+        <a href="/" class="archive-back">
           <span class="archive-back-arrow" aria-hidden="true">←</span>
           <span>回到竹林 · {site.domain}</span>
         </a>
-        <a href="/articles/" class="archive-rss font-mono">
+        <a href="/articles/" class="archive-rss">
           全部随笔
         </a>
       </div>
@@ -75,10 +75,9 @@ const archiveJsonLd = {
     <section class="archive-hero">
       <Fragment set:html={archiveBranchHtml} />
 
-      <div class="archive-kicker font-mono">ARCHIVE · 竹简归档</div>
       <h1 class="archive-title font-serif">全部作品</h1>
-      <p class="archive-subtitle">
-        共收录 <span class="font-mono">{projects.length}</span> 件作品（<span class="font-mono">{yearSpan}</span>），按年份编次；主页竹简仅展卷最近几件，完整记录常驻于此。
+      <p class="archive-subtitle tabular-nums">
+        共收录 {projects.length} 件作品（{yearSpan}），按年份编次；主页竹简仅展卷最近几件，完整记录常驻于此。
       </p>
     </section>
 
@@ -86,9 +85,9 @@ const archiveJsonLd = {
       {
         yearGroups.map(([year, items]) => (
           <div class="archive-year-group" data-year={year}>
-            <div class="archive-year-head">
-              <h2 class="archive-year-label font-mono">{year}</h2>
-              <span class="archive-year-count font-mono">{items.length} 件</span>
+            <div class="archive-year-head tabular-nums">
+              <h2 class="archive-year-label">{year}</h2>
+              <span class="archive-year-count">{items.length} 件</span>
             </div>
             <ul class="archive-list">
               {items.map((entry) => (
@@ -97,13 +96,13 @@ const archiveJsonLd = {
                     <span class="archive-row-main archive-project-main">
                       <span class="archive-project-head">
                         <span class="archive-row-title font-serif">{entry.data.title}</span>
-                        {entry.data.order != null && <span class="archive-pin-badge font-mono">置顶</span>}
-                        <span class="archive-status-pill font-mono">{entry.data.status}</span>
+                        {entry.data.order != null && <span class="archive-pin-text">· 置顶</span>}
+                        <span class="archive-status-text">· {entry.data.status}</span>
                       </span>
                       <span class="archive-row-summary">{entry.data.summary}</span>
-                      <span class="archive-project-stack font-mono">{entry.data.stack}</span>
+                      <span class="archive-project-stack">{entry.data.stack}</span>
                     </span>
-                    <span class="archive-project-arrow font-mono" aria-hidden="true">↗</span>
+                    <span class="archive-project-arrow" aria-hidden="true">↗</span>
                   </a>
                 </li>
               ))}
@@ -116,9 +115,9 @@ const archiveJsonLd = {
     <footer class="archive-footer">
       <div class="archive-footer-brand">
         <BambooEmblem width={24} height={28} />
-        <span class="font-mono">{site.copyright}</span>
+        <span class="tabular-nums">{site.copyright}</span>
       </div>
-      <div class="archive-footer-links font-mono">
+      <div class="archive-footer-links">
         <a href="/">回到竹林</a>
         <a href="/articles/">全部随笔</a>
         <a href={site.githubUrl} target="_blank" rel="noopener noreferrer">GitHub</a>

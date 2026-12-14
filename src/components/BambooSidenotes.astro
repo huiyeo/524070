@@ -13,10 +13,10 @@ const { sidenotes } = Astro.props;
 {
   sidenotes.length > 0 && (
     <div class="sidenotes-box" aria-label="竹叶边注">
-      <div class="toc-label font-mono sidenotes-title">Sidenotes · 竹叶边注</div>
+      <div class="toc-label sidenotes-title">竹叶边注</div>
       {sidenotes.map((sn) => (
         <div class="sn-card" data-sn-rail={String(sn.num)}>
-          <span class="sn-card-num font-mono">[{sn.num}]</span>
+          <span class="sn-card-num tabular-nums">[{sn.num}]</span>
           <span class="sn-card-body" set:html={sn.html} />
         </div>
       ))}

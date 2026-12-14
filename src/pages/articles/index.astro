@@ -67,13 +67,13 @@ const archiveJsonLd = {
   <header class="archive-header">
     <div class="container archive-container">
       <div class="archive-nav">
-        <a href="/" class="archive-back font-mono">
+        <a href="/" class="archive-back">
           <span class="archive-back-arrow" aria-hidden="true">←</span>
           <span>回到竹林 · {site.domain}</span>
         </a>
         {
           site.rssUrl && (
-            <a href={site.rssUrl} class="archive-rss font-mono">
+            <a href={site.rssUrl} class="archive-rss">
               RSS 订阅
             </a>
           )
@@ -86,26 +86,27 @@ const archiveJsonLd = {
     <section class="archive-hero">
       <Fragment set:html={archiveBranchHtml} />
 
-      <div class="archive-kicker font-mono">ARCHIVE · 拔节归档</div>
       <h1 class="archive-title font-serif">全部随笔</h1>
-      <p class="archive-subtitle">
-        共收录 <span class="font-mono">{articles.length}</span> 篇随笔（<span class="font-mono">{yearSpan}</span>），按年份编次；主页仅展示最近几节，完整目录常驻于此。
+      <p class="archive-subtitle tabular-nums">
+        共收录 {articles.length} 篇随笔（{yearSpan}），按年份编次；主页仅展示最近几节，完整目录常驻于此。
       </p>
     </section>
 
     {
       categories.length > 1 && (
-        <div class="archive-filters" id="archive-filters" role="group" aria-label="按分类筛选随笔">
-          <button type="button" class="filter-pill font-mono" data-category="all" aria-pressed="true">
-            <span>全部</span>
-            <span class="filter-count">{articles.length}</span>
-          </button>
-          {categories.map(([cat, count]) => (
-            <button type="button" class="filter-pill font-mono" data-category={cat} aria-pressed="false">
-              <span>{cat}</span>
-              <span class="filter-count">{count}</span>
+        <div class="archive-filters-wrap">
+          <div class="archive-filters tabular-nums" id="archive-filters" role="group" aria-label="按分类筛选随笔">
+            <button type="button" class="filter-pill" data-category="all" aria-pressed="true">
+              <span>全部</span>
+              <span class="filter-count">{articles.length}</span>
             </button>
-          ))}
+            {categories.map(([cat, count]) => (
+              <button type="button" class="filter-pill" data-category={cat} aria-pressed="false">
+                <span>{cat}</span>
+                <span class="filter-count">{count}</span>
+              </button>
+            ))}
+          </div>
         </div>
       )
     }
@@ -114,9 +115,9 @@ const archiveJsonLd = {
       {
         yearGroups.map(([year, items]) => (
           <div class="archive-year-group" data-year={year}>
-            <div class="archive-year-head">
-              <h2 class="archive-year-label font-mono">{year}</h2>
-              <span class="archive-year-count font-mono" data-year-count>
+            <div class="archive-year-head tabular-nums">
+              <h2 class="archive-year-label">{year}</h2>
+              <span class="archive-year-count" data-year-count>
                 {items.length} 篇
               </span>
             </div>
@@ -126,14 +127,14 @@ const archiveJsonLd = {
                 return (
                 <li class="archive-row" data-category={entry.data.category}>
                   <a href={`/articles/${entry.id}/`} class="archive-row-link">
-                    <time class="archive-date font-mono" datetime={entry.data.date}>
+                    <time class="archive-date tabular-nums" datetime={entry.data.date}>
                       {entry.data.date.slice(5).replace('-', '.')}
                     </time>
                     <span class="archive-row-main">
                       <span class="archive-row-title font-serif">{entry.data.title}</span>
-                      {entry.data.order != null && <span class="archive-pin-badge font-mono">置顶</span>}
+                      {entry.data.order != null && <span class="archive-pin-text">· 置顶</span>}
                     </span>
-                    <span class="archive-row-meta font-mono">
+                    <span class="archive-row-meta tabular-nums">
                       <span class="archive-row-cat">{entry.data.category}</span>
                       {readingTime && <span>{readingTime}</span>}
                     </span>
@@ -145,7 +146,7 @@ const archiveJsonLd = {
           </div>
         ))
       }
-      <p class="archive-empty font-mono" id="archive-empty" hidden>
+      <p class="archive-empty" id="archive-empty" hidden>
         该分类下暂无随笔。
       </p>
     </section>
@@ -153,9 +154,9 @@ const archiveJsonLd = {
     <footer class="archive-footer">
       <div class="archive-footer-brand">
         <BambooEmblem width={24} height={28} />
-        <span class="font-mono">{site.copyright}</span>
+        <span class="tabular-nums">{site.copyright}</span>
       </div>
-      <div class="archive-footer-links font-mono">
+      <div class="archive-footer-links">
         <a href="/">回到竹林</a>
         <a href={site.githubUrl} target="_blank" rel="noopener noreferrer">GitHub</a>
         {site.rssUrl && <a href={site.rssUrl}>RSS</a>}

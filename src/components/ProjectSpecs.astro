@@ -11,7 +11,7 @@ export interface Props {
 const { year, role, stack, status, linkUrl, linkLabel } = Astro.props;
 const isExternal = Boolean(linkUrl && /^https?:\/\//.test(linkUrl));
 ---
-<dl class="project-specs font-mono">
+<dl class="project-specs tabular-nums">
   <div class="spec-item">
     <dt class="spec-label">时间</dt>
     <dd class="spec-val">{year}</dd>

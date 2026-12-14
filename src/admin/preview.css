@@ -3,13 +3,12 @@
    ============================================================ */
 .preview-draft-banner {
   margin: 0 0 20px;
-  padding: 8px 14px;
+  padding: 9px 16px;
   border: 1px dashed var(--border-ui);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--bg-tinted);
   color: var(--ink-muted);
-  font-size: 0.78rem;
-  letter-spacing: 0.04em;
+  font-size: var(--text-sm);
   text-align: center;
 }
 

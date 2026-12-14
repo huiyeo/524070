@@ -54,7 +54,7 @@ const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
   <header class="site-header">
     <div class="container reading-container">
       <div class="nav-bar">
-        <a href="/" class="back-grove font-mono">
+        <a href="/" class="back-grove">
           <span class="back-arrow" aria-hidden="true">←</span>
           <span>回到竹林 · {site.domain}</span>
         </a>
@@ -67,10 +67,10 @@ const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
     <section class="article-hero">
       <Fragment set:html={cornerBranchHtml} />
 
-      <div class="article-meta font-mono">
+      <h1 class="article-title font-serif">{headingTitle}</h1>
+      <div class="article-meta tabular-nums">
         <slot name="meta" />
       </div>
-      <h1 class="article-title font-serif">{headingTitle}</h1>
       <p class="article-subtitle">{subtitle}</p>
 
       <slot name="hero-extra" />
@@ -79,7 +79,7 @@ const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
     {
       tocHeadings.length > 0 && (
         <details class="mobile-toc">
-          <summary class="mobile-toc-summary font-mono">
+          <summary class="mobile-toc-summary tabular-nums">
             <span class="mobile-toc-label">竹节目录</span>
             <span class="mobile-toc-meta">
               <span>{tocHeadings.length} 节</span>
@@ -115,9 +115,9 @@ const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
     <footer class="grove-footer">
       <div class="footer-brand">
         <BambooEmblem width={26} height={30} />
-        <span class="font-mono">{site.copyright}</span>
+        <span class="tabular-nums">{site.copyright}</span>
       </div>
-      <a href="/" class="back-grove font-mono">回到竹林 ↑</a>
+      <a href="/" class="back-grove">回到竹林 ↑</a>
     </footer>
   </main>
 
