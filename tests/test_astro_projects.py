@@ -96,7 +96,6 @@ class TestAstroProjectsBuildSeam(unittest.TestCase):
 
         # Minimal non-tutorial heading + works section + corner bamboo-shoot egg mounted cleanly
         self.assertIn('id="works"', home_html)
-        self.assertIn("02 · 竹简", home_html)
         self.assertRegex(home_html, r"<h2[^>]*>作品</h2>")
         self.assertRegex(home_html, r'<div class="works-egg-bar">.*?id="go-board-egg".*?</div>', re.S)
         self.assertIn('href="#works"', home_html)

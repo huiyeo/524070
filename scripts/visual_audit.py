@@ -195,7 +195,7 @@ def main() -> int:
                         const works = document.getElementById('works');
                         if (works) {
                             const top = works.getBoundingClientRect().top + window.scrollY;
-                            window.scrollTo({ top: Math.max(0, top - 32), behavior: 'instant' });
+                            window.scrollTo({ top: Math.max(0, top - 84), behavior: 'instant' });
                         }
                     }"""
                 )

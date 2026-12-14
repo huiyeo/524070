@@ -147,7 +147,7 @@ class TestAstroArticlesBuildSeam(unittest.TestCase):
             self.assertIn('class="corner-branch"', html)
             self.assertRegex(html, r'<a[^>]+href="/"[^>]*>.*?回到竹林')
             self.assertIn('href="/articles/"', html)
-            self.assertRegex(html, r'<a[^>]+href="/articles/\?cat=[^"]+"[^>]*class="meta-pill"')
+            self.assertRegex(html, r'<a[^>]+href="/articles/\?cat=[^"]+"[^>]*class="meta-category"')
             self.assertIn('<details class="mobile-toc">', html)
 
             # Real prev/next pager links only
@@ -250,7 +250,6 @@ class TestAstroArticlesBuildSeam(unittest.TestCase):
         self.assertNotIn("<!-- SECTION: CULM -->", home_html)
         self.assertIn('id="notes"', home_html)
         self.assertIn('class="culm-section"', home_html)
-        self.assertIn("03 · 拔节", home_html)
         self.assertIn(">随笔</h2>", home_html)
         self.assertNotIn("culm-lead", home_html)
         self.assertNotIn("一节一记", home_html)
@@ -531,7 +530,7 @@ class TestAstroArticlesBrowserSeam(unittest.TestCase):
             # Category pill on article detail page links directly into filtered archive
             page.goto(f"{self.base_url}/articles/bamboo-home-notes/", wait_until="networkidle")
             self.assertFalse(page.locator("details.mobile-toc").is_visible())
-            page.locator("a.meta-pill").click()
+            page.locator("a.meta-category").click()
             page.wait_for_url(re.compile(r".*/articles/\?cat=.*"), timeout=5000)
             pressed = page.locator('#archive-filters .filter-pill[aria-pressed="true"]').get_attribute("data-category")
             self.assertEqual(pressed, "DESIGN NOTE · 随笔")

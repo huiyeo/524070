@@ -133,7 +133,7 @@ class TestAstroHomeBuildSeam(unittest.TestCase):
             self.assertIn(phrase, home_html)
         self.assertIn('href="#path"', home_html)
 
-        # 3-layer Bamboo Hero with deterministic stalks, drifting leaves, huiyeo H1, brushstroke & STEP IN
+        # 3-layer Bamboo Hero with deterministic stalks, drifting leaves, huiyeo H1 & brushstroke
         for layer_id in ("grove-far", "grove-mid", "grove-fore"):
             self.assertIn(f'id="{layer_id}"', home_html)
         self.assertGreaterEqual(home_html.count('class="b-stalk"'), 40)
@@ -141,11 +141,10 @@ class TestAstroHomeBuildSeam(unittest.TestCase):
         self.assertIn("drifting-leaf l2", home_html)
         self.assertIn("drifting-leaf l3", home_html)
         self.assertRegex(home_html, r"<h1[^>]*>.*?huiyeo.*?</h1>")
-        self.assertIn("STEP IN", home_html)
+        self.assertNotIn("STEP IN", home_html)
 
         # Stepping stones (#path): minimal heading + 3 real positioning stones
         self.assertIn('id="path"', home_html)
-        self.assertIn("01 · Stepping Stones / 步阶", home_html)
         self.assertIn(">此刻</h2>", home_html)
         self.assertEqual(len(re.findall(r'<article[^>]*class="[^"]*\bstone-card\b', home_html)), 3)
         for topic in ("Vibe Coding", "架构思维", "极简自托管"):
@@ -222,7 +221,7 @@ class TestAstroHomeBuildSeam(unittest.TestCase):
             ".b-stalk",
             ".b-leaf-cluster",
             ".grove-layer",
-            ".scroll-stem",
+            ".site-header.is-scrolled",
             ".role-track",
             ".dappled-shadow",
         ):

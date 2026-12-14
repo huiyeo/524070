@@ -153,7 +153,7 @@ class TestAdminCmsSeam(unittest.TestCase):
             return norm(m.group(1))
 
         def extract_hero_parts(html: str) -> tuple[str, str, str]:
-            meta = re.search(r'<div class="article-meta font-mono">(.*?)</div>', html, re.S)
+            meta = re.search(r'<div class="article-meta tabular-nums">(.*?)</div>', html, re.S)
             title = re.search(r'<h1 class="article-title font-serif">(.*?)</h1>', html, re.S)
             subtitle = re.search(r'<p class="article-subtitle">(.*?)</p>', html, re.S)
             assert meta and title and subtitle, "Missing .article-hero elements"
