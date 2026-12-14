@@ -195,7 +195,8 @@ def main() -> int:
                         const works = document.getElementById('works');
                         if (works) {
                             const top = works.getBoundingClientRect().top + window.scrollY;
-                            window.scrollTo({ top: Math.max(0, top - 84), behavior: 'instant' });
+                            const headerH = document.getElementById('site-header')?.getBoundingClientRect().height || 0;
+                            window.scrollTo({ top: Math.max(0, top - headerH - 24), behavior: 'instant' });
                         }
                     }"""
                 )
@@ -264,6 +265,8 @@ def main() -> int:
                 mobile.goto(f"{base_url}/", wait_until="networkidle")
                 _wait_fonts(mobile)
                 mobile.wait_for_timeout(450)
+                if mobile.evaluate("() => document.documentElement.scrollWidth > window.innerWidth"):
+                    errors.append("mobile: / has horizontal overflow")
                 mobile.screenshot(path=str(out_dir / "home_mobile.png"))
 
                 mobile.goto(f"{base_url}/articles/bamboo-home-notes/", wait_until="networkidle")
@@ -281,6 +284,8 @@ def main() -> int:
                     }"""
                 )
                 mobile.wait_for_timeout(350)
+                if mobile.evaluate("() => document.documentElement.scrollWidth > window.innerWidth"):
+                    errors.append("mobile: /articles/bamboo-home-notes/ has horizontal overflow")
                 mobile.screenshot(path=str(out_dir / "article_mobile.png"))
 
                 # Custom 404 mobile (also assert zero horizontal overflow)

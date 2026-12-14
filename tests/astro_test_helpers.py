@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import unittest
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -219,3 +220,40 @@ def assert_zero_broken_root_relative_links(testcase, dist_dir: Path) -> None:
                 else dist_dir / target.lstrip("/")
             )
             testcase.assertTrue(resolved.is_file(), f"Broken link {target} in {html_file.relative_to(dist_dir)}")
+
+
+class CompactTestCase(unittest.TestCase):
+    """TestCase base that prevents huge minified HTML/CSS dumps on assertion failures."""
+
+    maxDiff = 400
+    _MAX_HAYSTACK_REPR = 240
+
+    @classmethod
+    def _clip(cls, value: object) -> str:
+        text = repr(value)
+        if len(text) <= cls._MAX_HAYSTACK_REPR:
+            return text
+        return f"{text[:cls._MAX_HAYSTACK_REPR]}... <truncated, {len(text)} chars>"
+
+    def assertIn(self, member, container, msg=None) -> None:
+        if member not in container:
+            standard = f"{member!r} not found in {self._clip(container)}"
+            self.fail(self._formatMessage(msg, standard))
+
+    def assertNotIn(self, member, container, msg=None) -> None:
+        if member in container:
+            standard = f"{member!r} unexpectedly found in {self._clip(container)}"
+            self.fail(self._formatMessage(msg, standard))
+
+    def assertRegex(self, text, expected_regex, msg=None) -> None:
+        pattern = re.compile(expected_regex) if isinstance(expected_regex, (str, bytes)) else expected_regex
+        if not pattern.search(text):
+            standard = f"Regex didn't match: {pattern.pattern!r} not found in {self._clip(text)}"
+            self.fail(self._formatMessage(msg, standard))
+
+    def assertNotRegex(self, text, unexpected_regex, msg=None) -> None:
+        pattern = re.compile(unexpected_regex) if isinstance(unexpected_regex, (str, bytes)) else unexpected_regex
+        match = pattern.search(text)
+        if match:
+            standard = f"Regex matched: {pattern.pattern!r} matches {match.group(0)!r} in {self._clip(text)}"
+            self.fail(self._formatMessage(msg, standard))

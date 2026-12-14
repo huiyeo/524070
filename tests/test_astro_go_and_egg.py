@@ -11,6 +11,7 @@ if str(Path(__file__).resolve().parent) not in sys.path:
 
 from astro_test_helpers import (  # noqa: E402
     CHROME_BIN,
+    CompactTestCase,
     HAS_PLAYWRIGHT,
     attach_strict_listeners,
     get_shared_astro_dist,
@@ -19,7 +20,7 @@ from astro_test_helpers import (  # noqa: E402
 )
 
 
-class TestAstroGoAndEggBuildSeam(unittest.TestCase):
+class TestAstroGoAndEggBuildSeam(CompactTestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.dist_dir = get_shared_astro_dist()
@@ -282,7 +283,7 @@ class TestAstroGoAndEggBuildSeam(unittest.TestCase):
     HAS_PLAYWRIGHT and CHROME_BIN,
     "Browser E2E seam requires Playwright and Chrome/Chromium",
 )
-class TestAstroGoAndEggBrowserSeam(unittest.TestCase):
+class TestAstroGoAndEggBrowserSeam(CompactTestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.dist_dir = get_shared_astro_dist()

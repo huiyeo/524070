@@ -2,4 +2,36 @@
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"
-exec "${ROOT}/scripts/check.sh" --build-only
+cd "${ROOT}"
+
+staged_files="$(git diff --cached --name-only --diff-filter=ACMR)"
+if [[ -z "${staged_files}" ]]; then
+  exit 0
+fi
+
+needs_build=0
+py_files=()
+sh_files=()
+
+while IFS= read -r file; do
+  [[ -z "${file}" ]] && continue
+  case "${file}" in
+    *.py) py_files+=("${file}") ;;
+    *.sh|.githooks/*) sh_files+=("${file}") ;;
+  esac
+  case "${file}" in
+    tests/*|scripts/*|docs/*|.githooks/*|*.md) ;;
+    *) needs_build=1 ;;
+  esac
+done <<< "${staged_files}"
+
+if [[ "${needs_build}" -eq 1 ]]; then
+  exec "${ROOT}/scripts/check.sh" --build-only
+fi
+
+if [[ "${#sh_files[@]}" -gt 0 ]]; then
+  bash -n "${sh_files[@]}"
+fi
+if [[ "${#py_files[@]}" -gt 0 ]]; then
+  python3 -m py_compile "${py_files[@]}"
+fi

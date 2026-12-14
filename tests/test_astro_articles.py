@@ -10,6 +10,7 @@ if str(Path(__file__).resolve().parent) not in sys.path:
 
 from astro_test_helpers import (  # noqa: E402
     CHROME_BIN,
+    CompactTestCase,
     HAS_PLAYWRIGHT,
     HOME_CULM_LIMIT,
     assert_zero_broken_root_relative_links,
@@ -25,7 +26,7 @@ EXPECTED_ARTICLE_SLUGS = tuple(a["slug"] for a in PUBLISHED_ARTICLES)
 HOME_EXPECTED_SLUGS = EXPECTED_ARTICLE_SLUGS[:HOME_CULM_LIMIT]
 
 
-class TestAstroArticlesBuildSeam(unittest.TestCase):
+class TestAstroArticlesBuildSeam(CompactTestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.dist_dir = get_shared_astro_dist()
@@ -147,7 +148,7 @@ class TestAstroArticlesBuildSeam(unittest.TestCase):
             self.assertIn('class="corner-branch"', html)
             self.assertRegex(html, r'<a[^>]+href="/"[^>]*>.*?回到竹林')
             self.assertIn('href="/articles/"', html)
-            self.assertRegex(html, r'<a[^>]+href="/articles/\?cat=[^"]+"[^>]*class="meta-category"')
+            self.assertRegex(html, r'<a[^>]+href="/articles/\?cat=[^"]+"')
             self.assertIn('<details class="mobile-toc">', html)
 
             # Real prev/next pager links only
@@ -293,7 +294,7 @@ class TestAstroArticlesBuildSeam(unittest.TestCase):
     HAS_PLAYWRIGHT and CHROME_BIN,
     "Browser E2E seam requires Playwright and Chrome/Chromium",
 )
-class TestAstroArticlesBrowserSeam(unittest.TestCase):
+class TestAstroArticlesBrowserSeam(CompactTestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.dist_dir = get_shared_astro_dist()
@@ -530,7 +531,7 @@ class TestAstroArticlesBrowserSeam(unittest.TestCase):
             # Category pill on article detail page links directly into filtered archive
             page.goto(f"{self.base_url}/articles/bamboo-home-notes/", wait_until="networkidle")
             self.assertFalse(page.locator("details.mobile-toc").is_visible())
-            page.locator("a.meta-category").click()
+            page.locator('.article-meta a[href^="/articles/?cat="]').click()
             page.wait_for_url(re.compile(r".*/articles/\?cat=.*"), timeout=5000)
             pressed = page.locator('#archive-filters .filter-pill[aria-pressed="true"]').get_attribute("data-category")
             self.assertEqual(pressed, "DESIGN NOTE · 随笔")

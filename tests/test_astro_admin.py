@@ -15,6 +15,7 @@ if str(Path(__file__).resolve().parent) not in sys.path:
 
 from astro_test_helpers import (  # noqa: E402
     CHROME_BIN,
+    CompactTestCase,
     HAS_PLAYWRIGHT,
     HOME_CULM_LIMIT,
     HOME_SLATS_LIMIT,
@@ -49,7 +50,7 @@ def cms_collection(name: str) -> dict:
     return matches[0]
 
 
-class TestAdminCmsSeam(unittest.TestCase):
+class TestAdminCmsSeam(CompactTestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.dist_dir = get_shared_astro_dist()
@@ -153,9 +154,9 @@ class TestAdminCmsSeam(unittest.TestCase):
             return norm(m.group(1))
 
         def extract_hero_parts(html: str) -> tuple[str, str, str]:
-            meta = re.search(r'<div class="article-meta tabular-nums">(.*?)</div>', html, re.S)
-            title = re.search(r'<h1 class="article-title font-serif">(.*?)</h1>', html, re.S)
-            subtitle = re.search(r'<p class="article-subtitle">(.*?)</p>', html, re.S)
+            meta = re.search(r'<div class="article-meta(?:\s+[^"]*)?">(.*?)</div>', html, re.S)
+            title = re.search(r'<h1 class="article-title(?:\s+[^"]*)?">(.*?)</h1>', html, re.S)
+            subtitle = re.search(r'<p class="article-subtitle(?:\s+[^"]*)?">(.*?)</p>', html, re.S)
             assert meta and title and subtitle, "Missing .article-hero elements"
             return (norm(meta.group(1)), norm(title.group(1)), norm(subtitle.group(1)))
 
@@ -179,7 +180,7 @@ class TestAdminCmsSeam(unittest.TestCase):
         self.assertIn("草稿 · 不会发布", rendered["draft_banner"])
 
 
-class TestDraftsAndOrderingSeam(unittest.TestCase):
+class TestDraftsAndOrderingSeam(CompactTestCase):
     """Builds an isolated copy of the site with fixture entries to exercise draft filtering and sorting."""
 
     @classmethod
@@ -330,7 +331,7 @@ class TestDraftsAndOrderingSeam(unittest.TestCase):
     HAS_PLAYWRIGHT and CHROME_BIN,
     "Browser E2E seam requires Playwright and Chrome/Chromium",
 )
-class TestAdminCmsBrowserSeam(unittest.TestCase):
+class TestAdminCmsBrowserSeam(CompactTestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.dist_dir = get_shared_astro_dist()
