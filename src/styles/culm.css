@@ -2,9 +2,10 @@
    SECTION 3: 拔节 · 随滚动生长的青竹脊线 (Growing Culm)
    ============================================================ */
 .culm-section {
-  margin-bottom: 112px;
+  scroll-margin-top: 88px;
+  margin-bottom: 124px;
   display: grid;
-  grid-template-columns: 320px 1fr;
+  grid-template-columns: 300px 1fr;
   gap: 56px;
   align-items: start;
 }
@@ -12,41 +13,40 @@
 @media (max-width: 860px) {
   .culm-section {
     grid-template-columns: 1fr;
-    gap: 36px;
+    gap: 32px;
   }
 }
 
 .culm-sticky {
   position: sticky;
-  top: 48px;
+  top: 88px;
+}
+
+.culm-sticky .section-heading {
+  margin-bottom: 16px;
 }
 
 .culm-archive-link {
-  margin-top: 22px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 14px;
-  font-size: 0.78rem;
-  color: var(--accent);
-  background: rgba(247, 249, 244, 0.72);
-  border: 1px solid var(--border-soft);
-  border-radius: 999px;
+  gap: 6px;
+  padding: 4px 0;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  border-bottom: 1px solid transparent;
   transition:
-    color 0.25s ease,
-    border-color 0.25s ease,
-    background-color 0.25s ease;
+    color 0.2s var(--ease-out-expo),
+    border-color 0.2s var(--ease-out-expo);
 }
 
 .culm-archive-link:hover {
-  color: var(--ink-primary);
-  border-color: var(--accent);
-  background: var(--bg-panel);
+  color: var(--accent);
+  border-bottom-color: rgba(61, 107, 68, 0.45);
 }
 
 .culm-archive-arrow {
   display: inline-block;
-  transition: transform 0.28s var(--ease-out-expo);
+  transition: transform 0.22s var(--ease-out-expo);
 }
 
 .culm-archive-link:hover .culm-archive-arrow {
@@ -94,23 +94,26 @@ html.js-enhanced .culm-fill {
 
 .culm-node-item {
   position: relative;
-  margin-bottom: 28px;
+  margin-bottom: 24px;
   background: var(--bg-panel);
-  border: 1px solid var(--accent);
-  border-radius: 10px;
+  border: 1px solid var(--border-paper);
+  border-radius: 12px;
+  box-shadow: var(--shadow-paper);
   opacity: 1;
   transform: none;
   transition:
-    opacity 0.6s var(--ease-out-expo),
-    transform 0.6s var(--ease-out-expo),
-    border-color 0.45s ease,
-    background-color 0.45s ease;
+    opacity 0.55s var(--ease-out-expo),
+    transform 0.55s var(--ease-out-expo),
+    border-color 0.22s var(--ease-out-expo),
+    box-shadow 0.22s var(--ease-out-expo),
+    background-color 0.22s var(--ease-out-expo);
 }
 
 html.js-enhanced .culm-node-item {
-  background: rgba(247, 249, 244, 0.58);
-  border-color: var(--border-soft);
-  opacity: 0.45;
+  background: rgba(247, 249, 244, 0.56);
+  border-color: rgba(196, 211, 189, 0.48);
+  box-shadow: none;
+  opacity: 0.48;
   transform: translateX(10px);
 }
 
@@ -122,38 +125,40 @@ html.js-enhanced .culm-node-item.sprouted {
   opacity: 1;
   transform: translateX(0);
   background: var(--bg-panel);
-  border-color: var(--accent);
+  border-color: var(--border-paper);
+  box-shadow: var(--shadow-paper);
 }
 
 .culm-node-item:hover,
 html.js-enhanced .culm-node-item:hover {
-  border-color: var(--accent);
+  border-color: var(--border-ui);
   background: var(--bg-panel);
+  box-shadow: var(--shadow-paper-hover);
 }
 
 .culm-node-link {
   display: block;
-  padding: 22px 26px 26px;
+  padding: 24px 28px 26px;
   border-radius: inherit;
 }
 
 .node-joint {
   position: absolute;
   left: -49px;
-  top: 28px;
+  top: 30px;
   width: 19px;
   height: 8px;
   background: var(--bamboo-tender);
   border-top: 2.2px solid var(--accent);
   border-bottom: 2.2px solid var(--accent);
   border-radius: 2px;
-  box-shadow: 0 0 0 4px rgba(167, 201, 158, 0.38);
+  box-shadow: 0 0 0 4px rgba(167, 201, 158, 0.34);
   transform: scaleX(1.12);
   transition:
-    border-color 0.4s ease,
-    background-color 0.4s ease,
-    box-shadow 0.5s ease,
-    transform 0.45s var(--ease-out-expo);
+    border-color 0.35s ease,
+    background-color 0.35s ease,
+    box-shadow 0.4s ease,
+    transform 0.4s var(--ease-out-expo);
   z-index: 2;
 }
 
@@ -167,14 +172,14 @@ html.js-enhanced .culm-node-item .node-joint {
 html.js-enhanced .culm-node-item.sprouted .node-joint {
   border-color: var(--accent);
   background: var(--bamboo-tender);
-  box-shadow: 0 0 0 4px rgba(167, 201, 158, 0.38);
+  box-shadow: 0 0 0 4px rgba(167, 201, 158, 0.34);
   transform: scaleX(1.12);
 }
 
 .node-leaf-svg {
   position: absolute;
   left: -34px;
-  top: 8px;
+  top: 10px;
   width: 34px;
   height: 36px;
   overflow: visible;
@@ -188,7 +193,7 @@ html.js-enhanced .culm-node-item.sprouted .node-joint {
   transform-origin: left center;
   opacity: 1;
   transform: scale(1) rotate(0deg);
-  transition: transform 0.72s cubic-bezier(0.34, 1.38, 0.64, 1), opacity 0.35s ease;
+  transition: transform 0.65s cubic-bezier(0.34, 1.38, 0.64, 1), opacity 0.32s ease;
 }
 
 html.js-enhanced .culm-node-item .node-leaf-1 {
@@ -198,7 +203,7 @@ html.js-enhanced .culm-node-item .node-leaf-1 {
 
 html.js-enhanced .culm-node-item .node-leaf-2 {
   opacity: 0;
-  transition-delay: 0.1s;
+  transition-delay: 0.08s;
   transform: scale(0) rotate(22deg);
 }
 
@@ -208,36 +213,37 @@ html.js-enhanced .culm-node-item.sprouted .node-leaf-2 {
   transform: scale(1) rotate(0deg);
 }
 
-.node-meta {
-  font-size: 0.76rem;
-  color: var(--accent);
-  margin-bottom: 8px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
 .node-title {
-  font-size: 1.12rem;
+  font-size: var(--text-body);
   font-weight: 600;
+  line-height: 1.5;
   color: var(--ink-primary);
   margin-bottom: 6px;
-  transition: color 0.25s ease;
+  transition: color 0.18s var(--ease-out-expo);
 }
 
 .culm-node-item:hover .node-title {
   color: var(--accent);
 }
 
+.node-meta {
+  font-size: var(--text-sm);
+  color: var(--accent);
+  margin-bottom: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
 .node-desc {
-  font-size: 0.9rem;
-  line-height: 1.8;
+  font-size: var(--text-body);
+  line-height: 1.82;
   color: var(--ink-muted);
 }
 
 .culm-more-item {
   position: relative;
-  margin-top: 28px;
+  margin-top: 24px;
 }
 
 .culm-more-joint {
@@ -254,13 +260,13 @@ html.js-enhanced .culm-node-item.sprouted .node-leaf-2 {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 16px 24px;
-  border-radius: 10px;
-  background: rgba(247, 249, 244, 0.62);
+  padding: 18px 26px;
+  border-radius: 12px;
+  background: var(--surface-paper-soft);
   border: 1px dashed var(--border-ui);
   transition:
-    border-color 0.25s ease,
-    background-color 0.25s ease;
+    border-color 0.2s var(--ease-out-expo),
+    background-color 0.2s var(--ease-out-expo);
 }
 
 .culm-more-link:hover {
@@ -270,12 +276,12 @@ html.js-enhanced .culm-node-item.sprouted .node-leaf-2 {
 }
 
 .culm-more-text {
-  font-size: 0.96rem;
+  font-size: var(--text-body);
   color: var(--ink-primary);
 }
 
 .culm-more-cta {
-  font-size: 0.78rem;
+  font-size: var(--text-sm);
   color: var(--accent);
   white-space: nowrap;
 }
@@ -308,7 +314,7 @@ html.js-enhanced .culm-node-item.sprouted .node-leaf-2 {
     opacity: 1;
     transform: none;
     background: var(--bg-panel);
-    border-color: var(--accent);
+    border-color: var(--border-paper);
   }
 
   .node-joint,

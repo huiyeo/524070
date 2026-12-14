@@ -1,12 +1,25 @@
 /* ============================================================
-   HEADER
+   HEADER (Borderless at y = 0, frosted bamboo paper on scroll)
    ============================================================ */
 .site-header {
-  position: absolute;
+  position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  z-index: 20;
+  z-index: 40;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  transition:
+    background-color 0.24s var(--ease-out-expo),
+    border-color 0.24s var(--ease-out-expo),
+    backdrop-filter 0.24s var(--ease-out-expo);
+}
+
+.site-header.is-scrolled {
+  background: var(--surface-header-scrolled);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom-color: var(--border-paper);
 }
 
 .nav-bar {
@@ -14,7 +27,11 @@
   align-items: center;
   justify-content: space-between;
   padding: 24px 0;
-  border-bottom: 1px solid rgba(61, 107, 68, 0.18);
+  transition: padding 0.24s var(--ease-out-expo);
+}
+
+.site-header.is-scrolled .nav-bar {
+  padding: 14px 0;
 }
 
 .brand-group {
@@ -26,23 +43,24 @@
 .brand-logo {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   font-weight: 500;
-  font-size: 0.94rem;
-  letter-spacing: 0.04em;
+  font-size: 1.2rem;
+  letter-spacing: -0.015em;
+  line-height: 1;
   color: var(--ink-primary);
 }
 
 .bamboo-mark {
   display: inline-flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 2.5px;
   width: 6px;
 }
 
 .bamboo-mark i {
   display: block;
-  height: 7px;
+  height: 8px;
   background: var(--accent);
   border-radius: 1.5px;
 }
@@ -54,14 +72,14 @@
 
 .role-flip {
   position: relative;
-  height: 1.4em;
-  line-height: 1.4em;
+  height: 1.45em;
+  line-height: 1.45em;
   overflow: hidden;
-  font-size: 0.84rem;
+  font-size: var(--text-sm);
   color: var(--ink-muted);
   padding-left: 16px;
-  border-left: 1px solid var(--border-ui);
-  min-width: 116px;
+  border-left: 1px solid var(--border-soft);
+  min-width: 118px;
 }
 
 .role-track {
@@ -80,9 +98,13 @@
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 26px;
-  font-size: 0.9rem;
+  gap: 28px;
+  font-size: var(--text-sm);
   color: var(--ink-primary);
+}
+
+.nav-links a {
+  transition: color 0.18s var(--ease-out-expo);
 }
 
 .nav-links a:hover {
@@ -90,29 +112,36 @@
 }
 
 @media (max-width: 680px) {
+  .nav-bar {
+    padding: 18px 0;
+  }
+
+  .brand-logo {
+    font-size: 1.1rem;
+  }
+
   .role-flip {
     display: none;
   }
 
   .nav-links {
-    gap: 14px;
-    font-size: 0.84rem;
+    gap: 18px;
   }
 }
 
 /* ============================================================
-   HERO: 三层摇曳矢量竹林 + 中央 huiyeo 大名
+   HERO: 三层摇曳矢量竹林 + 中央 huiyeo 建筑感大名
    ============================================================ */
 .bamboo-hero {
   position: relative;
-  min-height: min(94vh, 800px);
+  min-height: min(96dvh, 840px);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: linear-gradient(180deg, #DDE8D7 0%, #E7EFE2 58%, #EAF0E6 100%);
-  padding: 112px 24px 72px;
+  background: linear-gradient(180deg, #DBE7D5 0%, #E6EFE1 56%, #EAF0E6 100%);
+  padding: 120px 24px 80px;
 }
 
 .grove-stage {
@@ -204,40 +233,31 @@
   z-index: 4;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 42% 44% at 50% 48%, rgba(234, 240, 230, 0.90) 0%, rgba(234, 240, 230, 0.58) 54%, rgba(234, 240, 230, 0) 100%),
-    linear-gradient(to top, #EAF0E6 0%, rgba(234, 240, 230, 0) 24%);
+    radial-gradient(ellipse 48% 48% at 50% 48%, rgba(234, 240, 230, 0.92) 0%, rgba(234, 240, 230, 0.62) 52%, rgba(234, 240, 230, 0) 100%),
+    linear-gradient(to top, #EAF0E6 0%, rgba(234, 240, 230, 0) 28%);
 }
 
 .hero-center {
   position: relative;
   z-index: 10;
   text-align: center;
-  max-width: 680px;
+  max-width: 720px;
   padding: 16px 20px;
 }
 
-.hero-eyebrow {
-  font-size: 0.78rem;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: var(--accent);
-  font-weight: 500;
-  margin-bottom: 18px;
-}
-
 .hero-name {
-  font-size: clamp(3.6rem, 10.5vw, 7.2rem);
+  font-size: clamp(4.2rem, 11vw, 8.2rem);
   font-weight: 500;
-  line-height: 1.06;
-  letter-spacing: 0.015em;
+  line-height: 0.96;
+  letter-spacing: -0.025em;
   color: var(--ink-primary);
-  margin-bottom: 12px;
-  text-shadow: 0 2px 24px rgba(234, 240, 230, 0.85);
+  margin-bottom: 18px;
+  text-shadow: 0 2px 28px rgba(234, 240, 230, 0.9);
 }
 
 .hero-svg-line {
-  width: min(260px, 56vw);
-  height: 18px;
+  width: min(184px, 42vw);
+  height: 14px;
   margin: 0 auto 24px;
   display: block;
   overflow: visible;
@@ -246,11 +266,11 @@
 .hero-svg-line path {
   fill: none;
   stroke: var(--accent);
-  stroke-width: 2.6;
+  stroke-width: 2;
   stroke-linecap: round;
-  stroke-dasharray: 280;
-  stroke-dashoffset: 280;
-  animation: drawStroke 1.4s var(--ease-out-expo) 0.55s forwards;
+  stroke-dasharray: 240;
+  stroke-dashoffset: 240;
+  animation: drawStroke 1.2s var(--ease-out-expo) 0.35s forwards;
 }
 
 @keyframes drawStroke {
@@ -258,41 +278,11 @@
 }
 
 .hero-tagline {
-  font-size: clamp(0.98rem, 1.8vw, 1.12rem);
-  line-height: 1.85;
+  font-size: var(--text-body);
+  line-height: 1.92;
   color: var(--ink-muted);
-  max-width: 40ch;
+  max-width: 38ch;
   margin: 0 auto;
-}
-
-.hero-scroll-cue {
-  position: absolute;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 10;
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.72rem;
-  letter-spacing: 0.16em;
-  color: var(--ink-muted);
-  opacity: 0.85;
-}
-
-.scroll-stem {
-  width: 1px;
-  height: 24px;
-  background: var(--accent);
-  transform-origin: top center;
-  animation: stemPulse 2.4s var(--ease-out-expo) infinite;
-}
-
-@keyframes stemPulse {
-  0%   { transform: scaleY(0.2); opacity: 0.3; }
-  50%  { transform: scaleY(1); opacity: 1; }
-  100% { transform: scaleY(0.2); opacity: 0.3; }
 }
 
 /* ============================================================
@@ -300,7 +290,7 @@
    ============================================================ */
 .grove-body {
   position: relative;
-  padding-top: 72px;
+  padding-top: 84px;
   overflow: clip;
 }
 
@@ -308,7 +298,7 @@
   position: absolute;
   pointer-events: none;
   z-index: 0;
-  opacity: 0.11;
+  opacity: 0.1;
   will-change: transform;
 }
 
@@ -328,42 +318,25 @@
 
 @media (max-width: 900px) {
   .dappled-shadow {
-    opacity: 0.06;
+    opacity: 0.055;
   }
 }
 
-.section-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.78rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--accent);
-  font-weight: 500;
-  margin-bottom: 14px;
-}
-
-.section-kicker::before {
-  content: "";
-  width: 16px;
-  height: 1.5px;
-  background: var(--accent);
-}
-
 .section-heading {
-  font-size: clamp(1.55rem, 3vw, 2.05rem);
+  font-size: var(--text-heading);
   font-weight: 500;
-  line-height: 1.38;
+  line-height: 1.32;
+  letter-spacing: -0.015em;
   color: var(--ink-primary);
-  margin-bottom: 32px;
+  margin-bottom: 36px;
 }
 
 /* ============================================================
    SECTION 1: 步阶 (Stepping Stones — Now & Focus)
    ============================================================ */
 .path-section {
-  margin-bottom: 112px;
+  scroll-margin-top: 88px;
+  margin-bottom: 124px;
 }
 
 .stepping-stones {
@@ -383,17 +356,23 @@
 .stone-card {
   position: relative;
   background: var(--bg-panel);
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--border-paper);
   border-radius: 18px 6px 18px 6px;
-  padding: 28px 26px;
+  box-shadow: var(--shadow-paper);
+  padding: 30px 28px;
   opacity: 1;
   transform: none;
-  transition: transform 0.75s var(--ease-out-expo), opacity 0.7s ease, border-color 0.3s ease, background-color 0.3s ease;
+  transition:
+    transform 0.6s var(--ease-out-expo),
+    opacity 0.55s ease,
+    border-color 0.22s var(--ease-out-expo),
+    box-shadow 0.22s var(--ease-out-expo),
+    background-color 0.22s var(--ease-out-expo);
 }
 
 html.js-enhanced .stone-card {
   opacity: 0;
-  transform: translateY(22px);
+  transform: translateY(20px);
 }
 
 html.js-enhanced .stone-card.in-view {
@@ -403,7 +382,7 @@ html.js-enhanced .stone-card.in-view {
 
 @media (min-width: 821px) {
   .stone-card:nth-child(2) {
-    margin-top: 34px;
+    margin-top: 32px;
     background: var(--bg-tinted);
   }
 
@@ -414,29 +393,21 @@ html.js-enhanced .stone-card.in-view {
 
 .stone-card:hover,
 html.js-enhanced .stone-card.in-view:hover {
-  transform: translateY(2px);
-  border-color: var(--accent);
-}
-
-.stone-num {
-  font-size: 0.74rem;
-  color: var(--accent);
-  letter-spacing: 0.1em;
-  margin-bottom: 14px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+  transform: translateY(-2px);
+  border-color: var(--border-ui);
+  box-shadow: var(--shadow-paper-hover);
 }
 
 .stone-title {
-  font-size: 1.15rem;
+  font-size: var(--text-body);
   font-weight: 600;
-  margin-bottom: 10px;
+  line-height: 1.5;
+  margin-bottom: 12px;
   color: var(--ink-primary);
 }
 
 .stone-body {
-  font-size: 0.92rem;
+  font-size: var(--text-body);
   line-height: 1.85;
   color: var(--ink-muted);
 }
@@ -468,7 +439,7 @@ html.js-enhanced .stone-card.in-view:hover {
 }
 
 .footer-note {
-  font-size: 0.84rem;
+  font-size: var(--text-sm);
   color: var(--ink-muted);
   line-height: 1.7;
 }
@@ -481,8 +452,12 @@ html.js-enhanced .stone-card.in-view:hover {
 .footer-links {
   display: flex;
   gap: 24px;
-  font-size: 0.86rem;
+  font-size: var(--text-sm);
   color: var(--ink-primary);
+}
+
+.footer-links a {
+  transition: color 0.18s var(--ease-out-expo);
 }
 
 .footer-links a:hover {
@@ -494,6 +469,13 @@ html.js-enhanced .stone-card.in-view:hover {
    Selectivity >= every animated / stateful selector above
    ============================================================ */
 @media (prefers-reduced-motion: reduce) {
+  .site-header,
+  .site-header.is-scrolled,
+  .nav-bar,
+  .site-header.is-scrolled .nav-bar {
+    transition: none;
+  }
+
   .role-track {
     animation: none;
     transform: none;
@@ -520,12 +502,6 @@ html.js-enhanced .stone-card.in-view:hover {
   .hero-svg-line path {
     animation: none;
     stroke-dashoffset: 0;
-  }
-
-  .scroll-stem {
-    animation: none;
-    transform: none;
-    opacity: 0.85;
   }
 
   .dappled-shadow,

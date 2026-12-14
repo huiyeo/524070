@@ -191,11 +191,11 @@ const foreSvgHtml = [14, 68, 128, 194, 264, 336, 1104, 1176, 1246, 1312, 1372, 1
 
 const roleSlides = [...site.identities, site.identities[0]];
 ---
-<header class="site-header">
+<header class="site-header" id="site-header">
   <div class="container">
     <div class="nav-bar">
       <div class="brand-group">
-        <a href="#top" class="brand-logo font-mono">
+        <a href="#top" class="brand-logo font-display">
           <span class="bamboo-mark" aria-hidden="true"><i></i><i></i></span>
           <span>{site.domain}</span>
         </a>
@@ -245,31 +245,43 @@ const roleSlides = [...site.identities, site.identities[0]];
   <div class="grove-mist" aria-hidden="true"></div>
 
   <div class="hero-center">
-    <div class="hero-eyebrow font-mono">
-      <span class="reveal-mask"><span class="reveal-line d-1">524070.XYZ · 竹林清风</span></span>
-    </div>
     <h1 class="hero-name font-display">
-      <span class="reveal-mask"><span class="reveal-line d-2">{site.author}</span></span>
+      <span class="reveal-mask"><span class="reveal-line d-1">{site.author}</span></span>
     </h1>
-    <svg class="hero-svg-line" viewBox="0 0 260 18" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M6,12 Q85,3 140,10 T254,8" />
+    <svg class="hero-svg-line" viewBox="0 0 220 14" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M8,9 Q76,4 128,8 T212,7" />
     </svg>
     <p class="hero-tagline">
-      <span class="reveal-mask"><span class="reveal-line d-3">{site.tagline[0]}</span></span>
-      <span class="reveal-mask"><span class="reveal-line d-4">{site.tagline[1]}</span></span>
+      <span class="reveal-mask"><span class="reveal-line d-2">{site.tagline[0]}</span></span>
+      <span class="reveal-mask"><span class="reveal-line d-3">{site.tagline[1]}</span></span>
     </p>
   </div>
-
-  <a href="#path" class="hero-scroll-cue font-mono" aria-label="入林浏览">
-    <span>STEP IN</span>
-    <span class="scroll-stem" aria-hidden="true"></span>
-  </a>
 </section>
 
 <script>
+  const header = document.getElementById('site-header');
   const hero = document.getElementById('top');
   const layers = document.querySelectorAll<HTMLElement>('.grove-layer');
   const reduceMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+
+  if (header) {
+    let headerTicking = false;
+    const syncHeader = () => {
+      headerTicking = false;
+      header.classList.toggle('is-scrolled', window.scrollY > 36);
+    };
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!headerTicking) {
+          headerTicking = true;
+          requestAnimationFrame(syncHeader);
+        }
+      },
+      { passive: true }
+    );
+    syncHeader();
+  }
 
   if (hero && layers.length > 0) {
     hero.addEventListener('mousemove', (e) => {

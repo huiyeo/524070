@@ -8,11 +8,11 @@ import { site } from '../data/site';
       <BambooEmblem width={28} height={32} />
     </span>
     <div class="footer-note">
-      <div class="footer-copyright font-mono">{site.copyright}</div>
+      <div class="footer-copyright tabular-nums">{site.copyright}</div>
       <div id="grove-time-note">此刻 · 竹林静默</div>
     </div>
   </div>
-  <div class="footer-links font-mono">
+  <div class="footer-links">
     {
       site.email && (
         <a href={`mailto:${site.email}`} class="roll-link">
