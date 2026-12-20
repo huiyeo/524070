@@ -1,5 +1,6 @@
 import { defineCollection, z } from 'astro:content';
 import { glob } from 'astro/loaders';
+import { GITHUB_REPO_RE } from './data/projects-shared.mjs';
 
 const articles = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/articles' }),
@@ -18,14 +19,39 @@ const projects = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/projects' }),
   schema: z.object({
     title: z.string(),
-    subtitle: z.string(),
     foldedTitle: z.string().min(1).max(6),
     summary: z.string(),
-    year: z.coerce.string().regex(/^\d{4}$/),
-    role: z.string(),
-    stack: z.string(),
-    status: z.string(),
-    linkUrl: z.string().nullish().transform((v) => v?.trim() || undefined),
+    githubRepo: z
+      .string()
+      .nullish()
+      .transform((v) => v?.trim() || undefined)
+      .pipe(z.string().regex(GITHUB_REPO_RE).optional()),
+    pros: z
+      .array(z.string().nullish())
+      .nullish()
+      .transform((items) => (items ?? []).map((item) => item?.trim() ?? '').filter(Boolean)),
+    cons: z
+      .array(z.string().nullish())
+      .nullish()
+      .transform((items) => (items ?? []).map((item) => item?.trim() ?? '').filter(Boolean)),
+    subtitle: z.string().nullish().transform((v) => v?.trim() || undefined),
+    year: z
+      .union([z.string(), z.number()])
+      .nullish()
+      .transform((v) => {
+        if (v == null) return undefined;
+        const normalized = String(v).trim();
+        return normalized || undefined;
+      })
+      .pipe(z.string().regex(/^\d{4}$/).optional()),
+    role: z.string().nullish().transform((v) => v?.trim() || undefined),
+    stack: z.string().nullish().transform((v) => v?.trim() || undefined),
+    status: z.string().nullish().transform((v) => v?.trim() || undefined),
+    linkUrl: z
+      .string()
+      .nullish()
+      .transform((v) => v?.trim() || undefined)
+      .pipe(z.string().regex(/^(?:https?:\/\/|\/(?!\/))/).optional()),
     linkLabel: z.string().nullish().transform((v) => v?.trim() || undefined),
     order: z.number().int().positive().nullish(),
     draft: z.boolean().nullish().transform((v) => Boolean(v)),

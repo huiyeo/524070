@@ -1,47 +1,41 @@
 ---
 import { getPublishedProjects, HOME_SLATS_LIMIT } from '../data/content';
-import { projectSlatCtaLabel, trailingWipSlats } from '../data/slats';
 import '../styles/slats.css';
+
+const PROJECT_SLAT_CTA_LABEL = '查看详情 ↗';
 
 interface ResolvedBambooSlat {
   readonly id: string;
   readonly num: string;
   readonly foldedTitle: string;
   readonly meta: string;
-  readonly badge: string;
+  readonly version?: string;
+  readonly badge?: string;
   readonly title: string;
   readonly description: string;
-  readonly footNote: string;
-  readonly href?: string;
-  readonly ctaLabel?: string;
-  readonly wipLabel?: string;
+  readonly footNote?: string;
+  readonly href: string;
+  readonly ctaLabel: string;
 }
 
 const slatNum = (idx: number): string => String(idx + 1).padStart(2, '0');
 
 const allProjects = await getPublishedProjects();
 const projects = allProjects.slice(0, HOME_SLATS_LIMIT);
-const wipBudget = Math.max(0, HOME_SLATS_LIMIT - projects.length);
 
-const projectSlats: ResolvedBambooSlat[] = projects.map((entry, idx) => ({
-  id: entry.id,
+const slats: readonly ResolvedBambooSlat[] = projects.map((project, idx) => ({
+  id: project.id,
   num: slatNum(idx),
-  foldedTitle: entry.data.foldedTitle,
-  meta: entry.data.year,
-  badge: entry.data.status,
-  title: entry.data.title,
-  description: entry.data.summary,
-  footNote: entry.data.stack,
-  href: `/projects/${entry.id}/`,
-  ctaLabel: projectSlatCtaLabel,
+  foldedTitle: project.foldedTitle,
+  meta: project.displayYear,
+  version: project.displayVersion,
+  badge: project.displayStatus && project.displayStatus !== project.displayVersion ? project.displayStatus : undefined,
+  title: project.title,
+  description: project.summary,
+  footNote: project.displayStack,
+  href: `/projects/${project.id}/`,
+  ctaLabel: PROJECT_SLAT_CTA_LABEL,
 }));
-
-const wipSlats: ResolvedBambooSlat[] = trailingWipSlats.slice(0, wipBudget).map((spec, wipIdx) => {
-  const num = slatNum(projects.length + wipIdx);
-  return { ...spec, num, meta: '酝酿中' };
-});
-
-const slats: readonly ResolvedBambooSlat[] = [...projectSlats, ...wipSlats];
 ---
 <section id="works" class="works-section">
   <div class="works-head-row">
@@ -52,54 +46,64 @@ const slats: readonly ResolvedBambooSlat[] = [...projectSlats, ...wipSlats];
     </a>
   </div>
 
-  <div class="bamboo-scroll-frame">
-    <div class="bamboo-slats" id="bamboo-slats" role="region" aria-label="精选项目竹简">
-      {
-        slats.map((slat, idx) => (
-          <article
-            class={idx === 0 ? 'bamboo-slat is-open' : 'bamboo-slat'}
-            data-slat={String(idx)}
-            data-slat-id={slat.id}
-          >
-            <button
-              type="button"
-              class="slat-trigger"
-              aria-expanded={idx === 0 ? 'true' : 'false'}
-              aria-controls={`slat-panel-${idx}`}
+  {
+    slats.length === 0 ? (
+      <p class="slats-empty">暂无已发布作品。</p>
+    ) : (
+      <div class="bamboo-scroll-frame">
+        <div class="bamboo-slats" id="bamboo-slats" role="region" aria-label="精选项目竹简">
+          {slats.map((slat, idx) => (
+            <article
+              class={idx === 0 ? 'bamboo-slat is-open' : 'bamboo-slat'}
+              data-slat={String(idx)}
+              data-slat-id={slat.id}
             >
-              <span class="slat-num tabular-nums">{slat.num}</span>
-              <span class="slat-vert-title font-serif">{slat.foldedTitle}</span>
-              <span class="slat-dot" aria-hidden="true"></span>
-            </button>
+              <button
+                type="button"
+                class="slat-trigger"
+                aria-expanded={idx === 0 ? 'true' : 'false'}
+                aria-controls={`slat-panel-${idx}`}
+              >
+                <span class="slat-num tabular-nums">{slat.num}</span>
+                <span class="slat-vert-title font-serif">{slat.foldedTitle}</span>
+                <span class="slat-dot" aria-hidden="true"></span>
+              </button>
 
-            <div class="slat-open" id={`slat-panel-${idx}`}>
-              <div class="slat-open-inner">
-                <div>
-                  <h3 class="slat-open-title font-serif">{slat.title}</h3>
-                  <div class="slat-open-meta tabular-nums">
-                    <span>{slat.meta}</span>
-                    <span aria-hidden="true">·</span>
-                    <span class="slat-status">{slat.badge}</span>
+              <div class="slat-open" id={`slat-panel-${idx}`}>
+                <div class="slat-open-inner">
+                  <div>
+                    <h3 class="slat-open-title font-serif">{slat.title}</h3>
+                    <div class="slat-open-meta tabular-nums">
+                      <span>{slat.meta}</span>
+                      {slat.version && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span class="slat-status">{slat.version}</span>
+                        </>
+                      )}
+                      {slat.badge && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span class="slat-status">{slat.badge}</span>
+                        </>
+                      )}
+                    </div>
+                    <p class="slat-open-desc">{slat.description}</p>
                   </div>
-                  <p class="slat-open-desc">{slat.description}</p>
-                </div>
-                <div class="slat-open-foot">
-                  <span class="slat-stack">{slat.footNote}</span>
-                  {slat.href ? (
+                  <div class="slat-open-foot">
+                    {slat.footNote ? <span class="slat-stack">{slat.footNote}</span> : <span></span>}
                     <a href={slat.href} class="slat-link">
-                      {slat.ctaLabel ?? '阅读详述 ↗'}
+                      {slat.ctaLabel}
                     </a>
-                  ) : (
-                    <span class="slat-wip">{slat.wipLabel ?? '筹备中'}</span>
-                  )}
+                  </div>
                 </div>
               </div>
-            </div>
-          </article>
-        ))
-      }
-    </div>
-  </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    )
+  }
 
   <div class="works-egg-bar"><slot name="corner-egg" /></div>
 </section>
@@ -110,7 +114,7 @@ const slats: readonly ResolvedBambooSlat[] = [...projectSlats, ...wipSlats];
 
   function syncSlatOpenWidth() {
     if (!slatsWrap) return;
-    if (window.innerWidth <= 820) {
+    if (window.innerWidth <= 820 || slats.length <= 1) {
       slatsWrap.style.removeProperty('--slat-open-w');
       return;
     }

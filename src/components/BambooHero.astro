@@ -10,7 +10,12 @@ export interface Props {
   navItems?: readonly NavItem[];
 }
 
-const { navItems = [{ href: '#path', label: '步阶' }] } = Astro.props;
+const {
+  navItems = [
+    { href: '#works', label: '作品' },
+    { href: '#notes', label: '随笔' },
+  ],
+} = Astro.props;
 
 interface StalkConfig {
   x: number;

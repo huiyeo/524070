@@ -18,6 +18,8 @@ from astro_test_helpers import (  # noqa: E402
     FIXTURE_ARTICLE_PINNED_SLUG,
     FIXTURE_PUBLISHED_ARTICLE_COUNT,
     FIXTURE_PUBLISHED_PROJECT_COUNT,
+    FIXTURE_TOOL_NORELEASE_SLUG,
+    FIXTURE_TOOL_RELEASED_SLUG,
     HAS_PLAYWRIGHT,
     HOME_CULM_LIMIT,
     HOME_SLATS_LIMIT,
@@ -40,8 +42,18 @@ def zod_fields(collection: str) -> dict[str, bool]:
     src = CONTENT_CONFIG.read_text(encoding="utf-8")
     block = re.search(rf"const {collection} = defineCollection\(\{{(.*?)\n\}}\);", src, re.S)
     assert block, f"Collection {collection} not found in content.config.ts"
+    schema_match = re.search(r"schema:\s*z\.object\(\{\n(.*?)\n\s{2}\}\),", block.group(1), re.S)
+    assert schema_match, f"schema z.object block not found for {collection}"
+    schema_body = schema_match.group(1)
+    field_starts = list(re.finditer(r"^\s{4}(\w+):\s*z\b", schema_body, re.M))
+    assert field_starts, f"No zod fields found for {collection}"
+
     fields: dict[str, bool] = {}
-    for name, chain in re.findall(r"^\s{4}(\w+): (z\..*?),$", block.group(1), re.M):
+    for idx, match in enumerate(field_starts):
+        name = match.group(1)
+        start = match.start()
+        end = field_starts[idx + 1].start() if idx + 1 < len(field_starts) else len(schema_body)
+        chain = schema_body[start:end]
         fields[name] = not any(tok in chain for tok in (".optional()", ".default()", ".nullish()"))
     return fields
 
@@ -81,17 +93,28 @@ class TestAdminCmsSeam(CompactTestCase):
         self.assertEqual("/" + config["media_folder"].removeprefix("public/"), config["public_folder"])
 
     def test_cms_fields_match_zod_schema_for_every_collection(self) -> None:
+        self.assertNotIn(".superRefine", CONTENT_CONFIG.read_text(encoding="utf-8"))
         for name in ("articles", "projects"):
             with self.subTest(collection=name):
                 collection = cms_collection(name)
                 self.assertEqual(collection["folder"], f"src/content/{name}")
                 self.assertEqual(collection["extension"], "md")
                 cms_fields = {f["name"]: f.get("required", True) is not False for f in collection["fields"]}
-                self.assertTrue(cms_fields.pop("body"), "Markdown body field must be present")
+                self.assertIn("body", cms_fields, "Markdown body field must be present")
+                body_required = cms_fields.pop("body")
+                if name == "articles":
+                    self.assertTrue(body_required, "Article markdown body must stay required")
+                else:
+                    self.assertFalse(body_required, "Project markdown body must be optional")
+                    fields_by_name = {f["name"]: f for f in collection["fields"]}
+                    for list_key in ("pros", "cons"):
+                        list_field = fields_by_name[list_key]
+                        self.assertEqual(list_field["widget"], "list")
+                        self.assertEqual(list_field["field"]["widget"], "string")
                 self.assertEqual(cms_fields, zod_fields(name))
 
     def test_preview_renderer_matches_astro_build_for_articles_and_projects(self) -> None:
-        """Verify /admin/ preview HTML matches Astro's built pages for prose, TOC, sidenotes, hero, and specs."""
+        """Verify /admin/ preview HTML matches Astro's built pages for articles and both project archetypes."""
         live_samples = [
             (ROOT, self.dist_dir, "articles", a["slug"]) for a in load_published_articles()
         ] + [
@@ -101,6 +124,8 @@ class TestAdminCmsSeam(CompactTestCase):
         fixture_samples = [
             (fixture_site, fixture_dist, "articles", FIXTURE_ARTICLE_NEWEST_SLUG),
             (fixture_site, fixture_dist, "projects", "fixture-proj-1"),
+            (fixture_site, fixture_dist, "projects", FIXTURE_TOOL_RELEASED_SLUG),
+            (fixture_site, fixture_dist, "projects", FIXTURE_TOOL_NORELEASE_SLUG),
         ]
         samples = live_samples + fixture_samples
         entries = []
@@ -112,19 +137,38 @@ class TestAdminCmsSeam(CompactTestCase):
             if hasattr(data.get("date"), "isoformat"):
                 data["date"] = data["date"].isoformat()[:10]
             data["body"] = m.group(2)
+            snapshot_path = site_root / "src" / "data" / "github-projects.snapshot.json"
+            snapshot = json.loads(snapshot_path.read_text(encoding="utf-8")) if snapshot_path.is_file() else None
             key = f"{'live' if site_root == ROOT else 'fixture'}:{collection}/{slug}"
-            entries.append({"key": key, "collection": collection, "slug": slug, "dist_root": str(dist_root), "data": data})
+            entries.append(
+                {
+                    "key": key,
+                    "collection": collection,
+                    "slug": slug,
+                    "dist_root": str(dist_root),
+                    "data": data,
+                    "snapshot": snapshot,
+                }
+            )
 
         node_script = (
             "import { buildArticleHtml, buildProjectHtml } from './src/admin/preview-template.mjs';"
             "const entries = JSON.parse(process.argv[1]);"
             "const out = {};"
             "for (const e of entries) {"
-            "  const fn = e.collection === 'articles' ? buildArticleHtml : buildProjectHtml;"
-            "  out[e.key] = fn(e.data);"
+            "  out[e.key] = e.collection === 'articles' ? buildArticleHtml(e.data) : buildProjectHtml(e.data, e.snapshot);"
             "}"
             "const firstArticle = entries.find((e) => e.collection === 'articles');"
             "out['draft_banner'] = buildArticleHtml({ ...firstArticle.data, draft: true });"
+            "out['unsynced_tool'] = buildProjectHtml({"
+            "  title: '待同步工具',"
+            "  foldedTitle: '待同步',"
+            "  summary: '尚未同步快照的工具预览占位检查。',"
+            "  githubRepo: 'huiyeo/unsynced-preview-tool',"
+            "  pros: ['优点一'],"
+            "  cons: ['缺点一'],"
+            "  body: '',"
+            "}, null);"
             "process.stdout.write(JSON.stringify(out));"
         )
         proc = subprocess.run(
@@ -140,10 +184,9 @@ class TestAdminCmsSeam(CompactTestCase):
         def norm(fragment: str) -> str:
             return re.sub(r"\s+<", "<", re.sub(r">\s+", ">", re.sub(r"\s+", " ", fragment))).strip()
 
-        def extract_prose(html: str) -> str:
+        def extract_prose(html: str) -> str | None:
             m = re.search(r'<div class="prose" id="prose-body">(.*?)</div>\s*</article>', html, re.S)
-            assert m, "Missing #prose-body"
-            return norm(m.group(1))
+            return norm(m.group(1)) if m else None
 
         def extract_toc(html: str) -> list[tuple[str, str]]:
             return re.findall(r'data-toc="([^"]+)".*?<a href="#[^"]+">([^<]+)</a>', html, re.S)
@@ -163,12 +206,16 @@ class TestAdminCmsSeam(CompactTestCase):
             assert m, "Missing .nav-bar"
             return norm(m.group(1))
 
-        def extract_hero_parts(html: str) -> tuple[str, str, str]:
+        def extract_article_hero_parts(html: str) -> tuple[str, str, str]:
             meta = re.search(r'<div class="article-meta(?:\s+[^"]*)?">(.*?)</div>', html, re.S)
             title = re.search(r'<h1 class="article-title(?:\s+[^"]*)?">(.*?)</h1>', html, re.S)
             subtitle = re.search(r'<p class="article-subtitle(?:\s+[^"]*)?">(.*?)</p>', html, re.S)
             assert meta and title and subtitle, "Missing .article-hero elements"
             return (norm(meta.group(1)), norm(title.group(1)), norm(subtitle.group(1)))
+
+        def extract_section(html: str, pattern: str) -> str | None:
+            m = re.search(pattern, html, re.S)
+            return norm(m.group(0)) if m else None
 
         for entry in entries:
             key = entry["key"]
@@ -179,19 +226,36 @@ class TestAdminCmsSeam(CompactTestCase):
                 built = (dist_root / collection / slug / "index.html").read_text(encoding="utf-8")
                 preview = rendered[key]
                 self.assertEqual(extract_nav(preview), extract_nav(built))
-                self.assertEqual(extract_hero_parts(preview), extract_hero_parts(built))
-                self.assertEqual(extract_prose(preview), extract_prose(built))
-                self.assertEqual(extract_toc(preview), extract_toc(built))
-                self.assertEqual(extract_sidenotes(preview), extract_sidenotes(built))
                 self.assertNotIn("preview-draft-banner", preview)
-                if collection == "projects":
-                    built_specs = re.search(r'<dl class="project-specs.*?</dl>', built, re.S)
-                    prev_specs = re.search(r'<dl class="project-specs.*?</dl>', preview, re.S)
-                    assert built_specs and prev_specs
-                    self.assertEqual(norm(prev_specs.group(0)), norm(built_specs.group(0)))
+
+                if collection == "articles":
+                    self.assertEqual(extract_article_hero_parts(preview), extract_article_hero_parts(built))
+                    self.assertEqual(extract_prose(preview), extract_prose(built))
+                    self.assertEqual(extract_toc(preview), extract_toc(built))
+                    self.assertEqual(extract_sidenotes(preview), extract_sidenotes(built))
+                else:
+                    self.assertNotIn('id="top-progress-fill"', preview)
+                    self.assertNotIn('id="toc-spine"', preview)
+                    self.assertEqual(
+                        extract_section(preview, r'<section class="project-hero">.*?</section>'),
+                        extract_section(built, r'<section class="project-hero">.*?</section>'),
+                    )
+                    self.assertEqual(
+                        extract_section(preview, r'<section class="project-verdict[^"]*"[^>]*>.*?</section>'),
+                        extract_section(built, r'<section class="project-verdict[^"]*"[^>]*>.*?</section>'),
+                    )
+                    self.assertEqual(extract_prose(preview), extract_prose(built))
 
         self.assertIn("preview-draft-banner", rendered["draft_banner"])
         self.assertIn("草稿 · 不会发布", rendered["draft_banner"])
+
+        unsynced = rendered["unsynced_tool"]
+        self.assertIn("发布并同步后自动加载最新 Release 下载", unsynced)
+        self.assertIn('href="https://github.com/huiyeo/unsynced-preview-tool"', unsynced)
+        self.assertIn('class="verdict-card verdict-pros"', unsynced)
+        self.assertIn('class="verdict-card verdict-cons"', unsynced)
+        self.assertNotIn('id="prose-body"', unsynced)
+        self.assertNotIn('class="project-body"', unsynced)
 
 
 class TestDraftsAndOrderingSeam(CompactTestCase):
@@ -360,6 +424,15 @@ class TestAdminCmsBrowserSeam(CompactTestCase):
                             draft: true,
                             body: '## 第一节\\n\\n正文带边注[^1]。\\n\\n![竹林图](/og-cover.png)\\n\\n| 列一 | 列二 | 列三 | 列四 | 列五 | 列六 |\\n| --- | --- | --- | --- | --- | --- |\\n| 长单元格内容演示 | 1234567890 | abcdefghijkl | 横向滚动测试 | 不撑破容器 | OK |\\n\\n```js\\nconst x = 1;\\n```\\n\\n[^1]: 边注内容。',
                         });
+                        const toolHtml = bp.render('projects', {
+                            title: '预览工具测试',
+                            foldedTitle: '预览工具',
+                            summary: '用于在 /admin/ 预览验证工具页布局与优缺点卡片。',
+                            githubRepo: 'huiyeo/preview-tool',
+                            pros: ['轻量化单文件运行', '零外部依赖'],
+                            cons: ['仅支持桌面系统'],
+                            body: '',
+                        });
                         const iframe = document.createElement('iframe');
                         iframe.style.cssText = 'position:fixed;left:0;top:0;width:390px;height:800px;';
                         document.body.appendChild(iframe);
@@ -376,6 +449,15 @@ class TestAdminCmsBrowserSeam(CompactTestCase):
                         const hasLazyImg = Boolean(img && img.getAttribute('loading') === 'lazy' && img.getAttribute('decoding') === 'async');
                         const hasTableWrap = Boolean(doc.querySelector('.prose .table-wrap > table'));
                         const narrowOverflow = doc.documentElement.scrollWidth > 390;
+
+                        doc.open();
+                        doc.write(`<!doctype html><html><head><style>${bp.css}</style></head><body><div class="bamboo-preview">${toolHtml}</div></body></html>`);
+                        doc.close();
+                        const hasProjectHero = Boolean(doc.querySelector('.project-hero'));
+                        const hasProjectVerdict = Boolean(doc.querySelector('.verdict-pros') && doc.querySelector('.verdict-cons'));
+                        const hasProjectBody = Boolean(doc.querySelector('.project-body'));
+                        const toolNarrowOverflow = doc.documentElement.scrollWidth > 390;
+
                         const hasRelativeAsset = /url\\((['"]?)\\/_astro\\//.test(bp.css);
                         const hasReactHooks = typeof window.CMS?.React?.useState === 'function' && typeof window.CMS?.React?.useEffect === 'function';
                         iframe.remove();
@@ -391,6 +473,10 @@ class TestAdminCmsBrowserSeam(CompactTestCase):
                             hasLazyImg,
                             hasTableWrap,
                             narrowOverflow,
+                            hasProjectHero,
+                            hasProjectVerdict,
+                            hasProjectBody,
+                            toolNarrowOverflow,
                             hasRelativeAsset,
                             hasReactHooks,
                         };
@@ -407,6 +493,10 @@ class TestAdminCmsBrowserSeam(CompactTestCase):
                 self.assertTrue(preview_info["hasLazyImg"])
                 self.assertTrue(preview_info["hasTableWrap"])
                 self.assertFalse(preview_info["narrowOverflow"], "Narrow preview with wide image/table must not overflow")
+                self.assertTrue(preview_info["hasProjectHero"])
+                self.assertTrue(preview_info["hasProjectVerdict"])
+                self.assertFalse(preview_info["hasProjectBody"])
+                self.assertFalse(preview_info["toolNarrowOverflow"], "Narrow tool preview must not overflow")
                 self.assertTrue(preview_info["hasReactHooks"], "Sveltia CMS React must expose useState and useEffect")
                 self.assertFalse(preview_info["hasRelativeAsset"], "CSS font URLs must be absolutized for blob stylesheets")
                 self.assertEqual(errors, [], f"Unexpected /admin/ runtime errors: {errors}")

@@ -35,11 +35,11 @@ bash -n scripts/check.sh scripts/setup-cloudflare-deploy.sh .githooks/pre-commit
 echo "[2/5] Checking JS & MJS syntax..."
 node --check public/assets/board.js
 node --check astro.config.mjs
-for plugin in src/plugins/*.mjs src/admin/*.mjs src/data/*.mjs; do
+for plugin in src/plugins/*.mjs src/admin/*.mjs src/data/*.mjs scripts/*.mjs; do
   node --check "${plugin}"
 done
 
-echo "[3/5] Checking GLSL safety, JS/GLSL constant parity, and GitHub workflow guards..."
+echo "[3/5] Checking GLSL safety, JS/GLSL constant parity, workflow, CMS-slug, and GitHub snapshot guards..."
 "${PYTHON}" - <<'PY'
 import re
 from pathlib import Path
@@ -125,6 +125,7 @@ for root_dir in (Path("src"), Path("public"), Path("tests"), Path("scripts")):
 
 print(f"  GLSL ({len(shader_blocks)} shaders), workflow, and CMS-slug checks passed.")
 PY
+node scripts/sync-github-projects.mjs --check
 
 echo "[4/5] Running Astro type check and static build..."
 npm run check && npm run build

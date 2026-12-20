@@ -1,11 +1,8 @@
 ---
 import { render } from 'astro:content';
 import { getPublishedProjects } from '../../data/content';
-import type { CollectionEntry } from 'astro:content';
-import ReadingLayout from '../../layouts/ReadingLayout.astro';
-import ProjectSpecs from '../../components/ProjectSpecs.astro';
-import type { SidenoteItem } from '../../components/BambooSidenotes.astro';
-import '../../styles/projects.css';
+import type { PublishedProject } from '../../data/content';
+import ProjectLayout from '../../layouts/ProjectLayout.astro';
 import { site } from '../../data/site';
 
 export async function getStaticPaths() {
@@ -17,14 +14,54 @@ export async function getStaticPaths() {
 }
 
 interface Props {
-  project: CollectionEntry<'projects'>;
+  project: PublishedProject;
 }
 
 const { project } = Astro.props;
-const { Content, headings, remarkPluginFrontmatter } = await render(project);
-const sidenotes = (remarkPluginFrontmatter?.sidenotes ?? []) as SidenoteItem[];
+const hasBody = Boolean(project.entry.body?.trim());
+const rendered = hasBody ? await render(project.entry) : null;
+const Content = rendered?.Content;
+
 const canonicalPath = `/projects/${project.id}/`;
 const canonicalUrl = new URL(canonicalPath, site.baseUrl).href;
+
+const personAuthor = {
+  '@type': 'Person',
+  '@id': `${site.baseUrl}/#person`,
+  name: site.author,
+  url: `${site.baseUrl}/`,
+};
+
+const primaryEntity =
+  project.archetype === 'tool'
+    ? {
+        '@type': 'SoftwareApplication',
+        '@id': `${canonicalUrl}#work`,
+        name: project.title,
+        description: project.summary,
+        url: canonicalUrl,
+        inLanguage: 'zh-CN',
+        applicationCategory: 'UtilitiesApplication',
+        ...(project.repoUrl ? { codeRepository: project.repoUrl } : {}),
+        ...(project.latestRelease ? { softwareVersion: project.latestRelease.tagName } : {}),
+        ...(project.latestRelease ? { datePublished: project.latestRelease.publishedAt } : {}),
+        ...(project.primaryDownload ? { downloadUrl: project.primaryDownload.downloadUrl } : {}),
+        ...(project.licenseSpdx ? { license: project.licenseSpdx } : {}),
+        author: personAuthor,
+        mainEntityOfPage: { '@id': `${canonicalUrl}#webpage` },
+      }
+    : {
+        '@type': 'CreativeWork',
+        '@id': `${canonicalUrl}#work`,
+        name: project.title,
+        ...(project.subtitle ? { headline: project.subtitle } : {}),
+        description: project.summary,
+        dateCreated: project.displayYear,
+        url: canonicalUrl,
+        inLanguage: 'zh-CN',
+        author: personAuthor,
+        mainEntityOfPage: { '@id': `${canonicalUrl}#webpage` },
+      };
 
 const projectJsonLd = {
   '@context': 'https://schema.org',
@@ -32,62 +69,23 @@ const projectJsonLd = {
     {
       '@type': 'WebPage',
       '@id': `${canonicalUrl}#webpage`,
-      name: `${project.data.title} — ${site.title}`,
-      description: project.data.summary,
+      name: `${project.title} — ${site.title}`,
+      description: project.summary,
       url: canonicalUrl,
       inLanguage: 'zh-CN',
       isPartOf: { '@id': `${site.baseUrl}/#website` },
     },
-    {
-      '@type': 'CreativeWork',
-      '@id': `${canonicalUrl}#work`,
-      name: project.data.title,
-      headline: project.data.subtitle,
-      description: project.data.summary,
-      dateCreated: project.data.year,
-      url: canonicalUrl,
-      inLanguage: 'zh-CN',
-      author: {
-        '@type': 'Person',
-        '@id': `${site.baseUrl}/#person`,
-        name: site.author,
-        url: `${site.baseUrl}/`,
-      },
-      mainEntityOfPage: { '@id': `${canonicalUrl}#webpage` },
-    },
+    primaryEntity,
   ],
 };
 ---
-<ReadingLayout
-  title={`${project.data.title} — ${site.title}`}
-  description={project.data.summary}
+<ProjectLayout
+  title={`${project.title} — ${site.title}`}
+  description={project.summary}
   canonicalPath={canonicalPath}
   jsonLd={projectJsonLd}
-  headingTitle={project.data.title}
-  subtitle={project.data.subtitle}
-  headings={headings}
-  sidenotes={sidenotes}
+  project={project}
+  hasBody={hasBody}
 >
-  <a slot="nav-extra" href="/projects/" class="nav-archive-link">
-    <span>全部作品</span>
-    <span class="nav-archive-arrow" aria-hidden="true">→</span>
-  </a>
-
-  <Fragment slot="meta">
-    <span>{project.data.year}</span>
-    <span aria-hidden="true">·</span>
-    <span>{project.data.role}</span>
-  </Fragment>
-
-  <ProjectSpecs
-    slot="hero-extra"
-    year={project.data.year}
-    role={project.data.role}
-    stack={project.data.stack}
-    status={project.data.status}
-    linkUrl={project.data.linkUrl}
-    linkLabel={project.data.linkLabel}
-  />
-
-  <Content />
-</ReadingLayout>
+  {Content && <Content />}
+</ProjectLayout>

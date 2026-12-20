@@ -125,7 +125,7 @@ class TestAstroHomeBuildSeam(CompactTestCase):
 
         assert_zero_broken_root_relative_links(self, self.dist_dir)
 
-    def test_homepage_bamboo_hero_stepping_stones_and_footer_contract(self) -> None:
+    def test_homepage_bamboo_hero_nav_and_footer_contract(self) -> None:
         home_html = (self.dist_dir / "index.html").read_text(encoding="utf-8")
 
         # Zero WebGL / canvas on homepage
@@ -135,7 +135,12 @@ class TestAstroHomeBuildSeam(CompactTestCase):
         self.assertIn("524070.xyz", home_html)
         for phrase in ("竹下数字角落", "轻量静态主义", "折腾与思考录"):
             self.assertIn(phrase, home_html)
-        self.assertIn('href="#path"', home_html)
+        nav_match = re.search(r'<nav[^>]*class="[^"]*\bnav-links\b[^"]*"[^>]*>(.*?)</nav>', home_html, re.S)
+        self.assertIsNotNone(nav_match, "Missing primary nav-links")
+        nav_html = nav_match.group(1)
+        self.assertNotIn('href="#path"', nav_html)
+        self.assertRegex(nav_html, r'(?s)<a[^>]+href="#works"[^>]*>.*?作品.*?</a>')
+        self.assertRegex(nav_html, r'(?s)<a[^>]+href="#notes"[^>]*>.*?随笔.*?</a>')
 
         # 3-layer Bamboo Hero with deterministic stalks, drifting leaves, huiyeo H1 & brushstroke
         for layer_id in ("grove-far", "grove-mid", "grove-fore"):
@@ -145,14 +150,14 @@ class TestAstroHomeBuildSeam(CompactTestCase):
         self.assertIn("drifting-leaf l2", home_html)
         self.assertIn("drifting-leaf l3", home_html)
         self.assertRegex(home_html, r"<h1[^>]*>.*?huiyeo.*?</h1>")
+        self.assertIn("入林、展卷、拔节，记录自用小工具、架构思考与轻量自托管实践。", home_html)
         self.assertNotIn("STEP IN", home_html)
 
-        # Stepping stones (#path): minimal heading + 3 real positioning stones
-        self.assertIn('id="path"', home_html)
-        self.assertIn(">此刻</h2>", home_html)
-        self.assertEqual(len(re.findall(r'<article[^>]*class="[^"]*\bstone-card\b', home_html)), 3)
-        for topic in ("Vibe Coding", "架构思维", "极简自托管"):
-            self.assertIn(topic, home_html)
+        # Stepping stones (#path) retired from homepage
+        self.assertNotIn('id="path"', home_html)
+        self.assertNotIn('href="#path"', home_html)
+        self.assertNotIn(">此刻</h2>", home_html)
+        self.assertEqual(len(re.findall(r'<article[^>]*class="[^"]*\bstone-card\b', home_html)), 0)
 
         # Both BambooSlats (Ticket #4) and GrowingCulm (Ticket #3) mounted cleanly
         self.assertNotIn("<!-- SECTION: SLATS -->", home_html)
@@ -213,9 +218,6 @@ class TestAstroHomeBuildSeam(CompactTestCase):
         self.assertGreaterEqual(len(rm_blocks), 1, "Missing prefers-reduced-motion block in CSS")
         rm_css = "\n".join(rm_blocks)
         for required_selector in (
-            "html.js-enhanced .stone-card",
-            "html.js-enhanced .stone-card.in-view",
-            "html.js-enhanced .stone-card.in-view:hover",
             "html.js-enhanced .bamboo-slat.is-open .slat-open",
             ".slat-link:hover",
             ".is-visible .reveal-line",
@@ -243,13 +245,15 @@ class TestAstroHomeBuildSeam(CompactTestCase):
         en_html_files = sorted(p.relative_to(self.dist_dir).as_posix() for p in (self.dist_dir / "en").rglob("*.html"))
         self.assertEqual(en_html_files, ["en/index.html"])
 
-        # Retired legacy Python builder, VPS deploy scripts, old content/, src/assets/, and obsolete tests are gone
+        # Retired legacy Python builder, VPS deploy scripts, old content/, src/assets/, SteppingStones, slats.ts, and obsolete tests are gone
         for retired in (
             "build.py",
             "deploy.sh",
             "deploy.env.example",
             "content",
             "src/assets",
+            "src/components/SteppingStones.astro",
+            "src/data/slats.ts",
             "tests/test_markdown.py",
             "tests/test_site_build.py",
             "tests/test_content_integrity.py",
@@ -322,7 +326,7 @@ class TestAstroHomeBrowserSeam(CompactTestCase):
         errors = attach_strict_listeners(page, self.base_url, loaded_fonts=loaded_fonts)
         return errors, loaded_fonts
 
-    def test_home_loads_zero_errors_zero_webgl_self_hosted_fonts_and_stepping_stones(self) -> None:
+    def test_home_loads_zero_errors_zero_webgl_self_hosted_fonts_and_footer(self) -> None:
         context = self.browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
         context.add_init_script(
             """
@@ -361,12 +365,19 @@ class TestAstroHomeBrowserSeam(CompactTestCase):
                 f"Expected self-hosted ibm-plex-mono .woff2 200 response, got {loaded_fonts}",
             )
 
-            # Scroll to stepping stones & footer
-            page.locator("#path").scroll_into_view_if_needed()
-            page.wait_for_function(
-                "() => document.querySelectorAll('.stone-card.in-view').length === 3",
-                timeout=5000,
+            # Retired stepping stones must stay absent and primary nav must point to works & notes
+            self.assertEqual(page.locator("#path").count(), 0)
+            self.assertEqual(page.locator(".stone-card").count(), 0)
+            nav_items = page.locator(".nav-links a").evaluate_all(
+                "els => els.map(el => ({ href: el.getAttribute('href'), label: el.querySelector('span')?.textContent?.trim() }))"
             )
+            self.assertEqual(
+                nav_items,
+                [{"href": "#works", "label": "作品"}, {"href": "#notes", "label": "随笔"}],
+            )
+
+            # Scroll to footer and check grove time note & real links
+            page.locator("#grove-time-note").scroll_into_view_if_needed()
             time_note = page.locator("#grove-time-note").inner_text().strip()
             self.assertTrue(time_note.startswith("此刻 · "), f"Unexpected time note: {time_note}")
             self.assertEqual(page.locator('a[href="https://github.com/huiyeo"]').count(), 1)
@@ -394,7 +405,7 @@ class TestAstroHomeBrowserSeam(CompactTestCase):
         finally:
             context.close()
 
-    def test_reduced_motion_emulation_shows_stones_and_stops_drift(self) -> None:
+    def test_reduced_motion_emulation_stops_drift_and_transitions(self) -> None:
         context = self.browser.new_context(
             viewport={"width": 1280, "height": 800},
             device_scale_factor=1,
@@ -408,13 +419,6 @@ class TestAstroHomeBrowserSeam(CompactTestCase):
                 "() => getComputedStyle(document.querySelector('.drifting-leaf.l1')).display"
             )
             self.assertEqual(leaf_display, "none")
-            stone_styles = page.evaluate(
-                "() => Array.from(document.querySelectorAll('.stone-card')).map(el => ({ opacity: getComputedStyle(el).opacity, transform: getComputedStyle(el).transform }))"
-            )
-            self.assertEqual(len(stone_styles), 3)
-            for st in stone_styles:
-                self.assertEqual(st["opacity"], "1")
-                self.assertEqual(st["transform"], "none")
 
             def parse_seconds(token: str) -> float:
                 token = token.strip()
@@ -448,20 +452,24 @@ class TestAstroHomeBrowserSeam(CompactTestCase):
                             f"{route_label}: {item['sel']} has non-zero {prop}={item[prop]!r} under reduced motion",
                         )
 
-            assert_zero_motion(
-                [
-                    ".stone-card",
-                    ".bamboo-slat",
-                    ".bamboo-slat.is-open .slat-open",
-                    ".slat-link",
-                    ".culm-node-item",
-                    "#go-board-egg",
-                    ".hero-svg-line path",
-                ],
-                "home",
-            )
-
+            published_projects = load_published_projects()
             published_articles = load_published_articles()
+            home_selectors = [
+                "#go-board-egg",
+                ".hero-svg-line path",
+            ]
+            if published_projects:
+                home_selectors.extend(
+                    [
+                        ".bamboo-slat",
+                        ".bamboo-slat.is-open .slat-open",
+                        ".slat-link",
+                    ]
+                )
+            if published_articles:
+                home_selectors.append(".culm-node-item")
+            assert_zero_motion(home_selectors, "home")
+
             if published_articles:
                 page.goto(f"{self.base_url}/articles/{published_articles[0]['slug']}/", wait_until="networkidle")
                 article_selectors = [
@@ -488,7 +496,7 @@ class TestAstroHomeBrowserSeam(CompactTestCase):
         finally:
             context.close()
 
-    def test_home_no_js_fallback_shows_all_stones_slats_and_culm(self) -> None:
+    def test_home_no_js_fallback_shows_all_slats_and_culm(self) -> None:
         context = self.browser.new_context(
             viewport={"width": 1280, "height": 800},
             device_scale_factor=1,
@@ -498,19 +506,14 @@ class TestAstroHomeBrowserSeam(CompactTestCase):
         errors, _ = self._attach_strict_listeners(page)
         try:
             page.goto(f"{self.base_url}/", wait_until="networkidle")
-
-            # All 3 stepping stones visible at opacity 1 without JS
-            stones = page.locator(".stone-card")
-            self.assertEqual(stones.count(), 3)
-            for idx in range(3):
-                stone = stones.nth(idx)
-                self.assertTrue(stone.is_visible(), f"Stepping stone {idx} hidden without JS")
-                opacity = stone.evaluate("el => getComputedStyle(el).opacity")
-                self.assertEqual(opacity, "1", f"Stepping stone {idx} opacity={opacity} without JS")
+            self.assertEqual(page.locator("#path").count(), 0)
+            self.assertEqual(page.locator(".stone-card").count(), 0)
 
             # All bamboo slats rendered stacked & open so every project link is readable and clickable
             published_projects = load_published_projects()
             expected_slats = expected_home_slat_count(len(published_projects))
+            if expected_slats == 0:
+                self.assertTrue(page.locator(".slats-empty").is_visible(), "Empty slats notice hidden without JS")
             slats = page.locator("#bamboo-slats .bamboo-slat")
             self.assertEqual(slats.count(), expected_slats)
             for idx in range(expected_slats):
@@ -534,7 +537,7 @@ class TestAstroHomeBrowserSeam(CompactTestCase):
                 first_proj = shown_projects[0]
                 page.locator(f'#bamboo-slats a.slat-link[href="/projects/{first_proj["slug"]}/"]').click()
                 page.wait_for_url(f"{self.base_url}/projects/{first_proj['slug']}/", timeout=5000)
-                self.assertIn(first_proj["title"], page.locator("h1.article-title").inner_text())
+                self.assertIn(first_proj["title"], page.locator("h1.project-title").inner_text())
 
             # Return to home and verify growing culm items are readable at full opacity without JS
             page.goto(f"{self.base_url}/", wait_until="networkidle")

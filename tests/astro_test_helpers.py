@@ -5,6 +5,7 @@ from __future__ import annotations
 import atexit
 import functools
 import http.server
+import json
 import math
 import os
 import re
@@ -26,6 +27,7 @@ except ImportError:
     sync_playwright = None
     HAS_PLAYWRIGHT = False
 
+
 def _find_chrome_bin() -> str | None:
     system_bin = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
     if system_bin:
@@ -43,14 +45,11 @@ CHROME_BIN = _find_chrome_bin()
 ROOT = Path(__file__).resolve().parent.parent
 HOME_CULM_LIMIT = 5
 HOME_SLATS_LIMIT = 5
-TRAILING_WIP_SLATS_COUNT = 1
 
 
 def expected_home_slat_count(published_project_count: int) -> int:
-    """Match BambooSlats.astro: up to HOME_SLATS_LIMIT projects + trailing WIP slats within budget."""
-    shown_projects = min(published_project_count, HOME_SLATS_LIMIT)
-    wip_budget = max(0, HOME_SLATS_LIMIT - shown_projects)
-    return shown_projects + min(TRAILING_WIP_SLATS_COUNT, wip_budget)
+    """Match BambooSlats.astro: real published projects capped at HOME_SLATS_LIMIT."""
+    return min(published_project_count, HOME_SLATS_LIMIT)
 
 
 def load_published_articles(articles_dir: Path | None = None) -> list[dict]:
@@ -81,27 +80,43 @@ def load_published_articles(articles_dir: Path | None = None) -> list[dict]:
 
 
 def load_published_projects(projects_dir: Path | None = None) -> list[dict]:
-    """Read non-draft projects sorted identically to src/data/content.ts."""
-    target_dir = projects_dir or (ROOT / "src" / "content" / "projects")
-    projects: list[dict] = []
-    for md_path in sorted(target_dir.glob("*.md")):
+    """Read non-draft projects normalized and sorted identically to src/data/content.ts."""
+    target_dir = (projects_dir or (ROOT / "src" / "content" / "projects")).resolve()
+    snapshot_path = target_dir.parents[1] / "data" / "github-projects.snapshot.json"
+    snapshot = json.loads(snapshot_path.read_text(encoding="utf-8")) if snapshot_path.is_file() else None
+
+    raw_entries: list[dict] = []
+    for md_path in sorted(target_dir.rglob("*.md")):
         text = md_path.read_text(encoding="utf-8")
-        match = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.S)
+        match = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n?(.*)$", text, re.S)
         meta = yaml.safe_load(match.group(1)) if match else {}
-        if meta.get("draft"):
+        if not isinstance(meta, dict) or meta.get("draft"):
             continue
-        projects.append(
-            {
-                "slug": md_path.stem,
-                "title": str(meta.get("title", "")),
-                "year": str(meta.get("year", "")),
-                "order": meta.get("order"),
-            }
-        )
-    projects.sort(key=lambda p: p["slug"])
-    projects.sort(key=lambda p: p["year"], reverse=True)
-    projects.sort(key=lambda p: p["order"] if p["order"] is not None else math.inf)
-    return projects
+        body = match.group(2) if match else ""
+        slug = md_path.relative_to(target_dir).with_suffix("").as_posix()
+        raw_entries.append({"id": slug, "data": meta, "hasBody": bool(body.strip())})
+
+    node_script = (
+        "import { compareProjects, lookupRepoSnapshot, normalizeProject } from './src/data/projects-shared.mjs';"
+        "const { entries, snapshot } = JSON.parse(process.argv[1]);"
+        "const normalized = entries.map((item) => {"
+        "  const repoSnap = lookupRepoSnapshot(snapshot, item.data.githubRepo);"
+        "  const proj = normalizeProject(item.data, repoSnap);"
+        "  return { ...proj, id: item.id, slug: item.id, hasBody: item.hasBody };"
+        "}).sort(compareProjects);"
+        "process.stdout.write(JSON.stringify(normalized));"
+    )
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", node_script, json.dumps({"entries": raw_entries, "snapshot": snapshot})],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise AssertionError(f"load_published_projects failed:\n{proc.stderr}")
+    return json.loads(proc.stdout)
+
 
 _SHARED_DIST_DIR: Path | None = None
 _SHARED_TMP_DIR: tempfile.TemporaryDirectory[str] | None = None
@@ -112,8 +127,11 @@ _SHARED_FIXTURE_TMP_DIR: tempfile.TemporaryDirectory[str] | None = None
 FIXTURE_ARTICLE_NEWEST_SLUG = "fixture-newest"
 FIXTURE_ARTICLE_PINNED_SLUG = "fixture-pinned"
 FIXTURE_ARTICLE_OLDER_SLUG = "fixture-older"
+FIXTURE_TOOL_RELEASED_SLUG = "fixture-tool-released"
+FIXTURE_TOOL_NORELEASE_SLUG = "fixture-tool-norelease"
 FIXTURE_PUBLISHED_ARTICLE_COUNT = 3
-FIXTURE_PUBLISHED_PROJECT_COUNT = 5
+FIXTURE_SHOWCASE_PROJECT_COUNT = 5
+FIXTURE_PUBLISHED_PROJECT_COUNT = 7
 
 
 class QuietHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
@@ -152,8 +170,8 @@ def get_shared_fixture_astro_site() -> tuple[Path, Path]:
 
     Used for feature-level regression tests (draft filtering, pin/date ordering,
     GFM footnotes -> sidenotes, multi-category archive filter, prev/next pager,
-    rich-media rehype parity, and multi-project bamboo slats) so full coverage is
-    preserved regardless of how many live CMS entries exist.
+    rich-media rehype parity, multi-project bamboo slats, and synced tool projects)
+    so full coverage is preserved regardless of how many live CMS entries exist.
     """
     global _SHARED_FIXTURE_SITE_DIR, _SHARED_FIXTURE_DIST_DIR, _SHARED_FIXTURE_TMP_DIR
 
@@ -264,7 +282,9 @@ def get_shared_fixture_astro_site() -> tuple[Path, Path]:
         "草稿项目正文。\n",
         encoding="utf-8",
     )
-    for idx in range(1, FIXTURE_PUBLISHED_PROJECT_COUNT + 1):
+    for idx in range(1, FIXTURE_SHOWCASE_PROJECT_COUNT + 1):
+        footnote_ref = "[^1]" if idx == 1 else ""
+        footnote_def = "\n[^1]: 项目正文脚注在单栏布局中支持点击行内展开。\n" if idx == 1 else ""
         (projects / f"fixture-proj-{idx}.md").write_text(
             f"---\n"
             f"title: 夹具项目 {idx}\n"
@@ -277,15 +297,87 @@ def get_shared_fixture_astro_site() -> tuple[Path, Path]:
             f"status: 运行中\n"
             f"---\n\n"
             f"## 一、概览\n\n"
-            f"夹具项目正文 {idx}。\n\n"
+            f"夹具项目正文 {idx}。{footnote_ref}\n\n"
             f"## 二、实现\n\n"
             f"```bash\n"
             f"echo fixture-{idx}\n"
             f"```\n\n"
             f"## 三、结语\n\n"
-            f"夹具项目结语 {idx}。\n",
+            f"夹具项目结语 {idx}。\n"
+            f"{footnote_def}",
             encoding="utf-8",
         )
+
+    (projects / f"{FIXTURE_TOOL_RELEASED_SLUG}.md").write_text(
+        "---\n"
+        "title: 夹具桌面工具\n"
+        "foldedTitle: 夹具工具\n"
+        "summary: 面向桌面环境的轻量工具夹具，覆盖优缺点对照、主安装包直链与版本同步展示。\n"
+        "githubRepo: huiyeo/Fixture-Tool-Released\n"
+        "pros:\n"
+        "  - 单文件轻量化部署，常驻内存占用极低\n"
+        "  - 自动筛选 Windows 安装包主下载链接\n"
+        "cons:\n"
+        "  - 仅用于离线夹具测试，不执行系统操作\n"
+        "  - 暂不提供多平台自动更新器\n"
+        "---\n",
+        encoding="utf-8",
+    )
+    (projects / f"{FIXTURE_TOOL_NORELEASE_SLUG}.md").write_text(
+        "---\n"
+        "title: 夹具无发行工具\n"
+        "foldedTitle: 无发行版\n"
+        "summary: 已同步公开仓库但尚无正式 Release 时的降级展示夹具。\n"
+        "githubRepo: huiyeo/fixture-tool-norelease\n"
+        "---\n",
+        encoding="utf-8",
+    )
+
+    snapshot_file = site / "src" / "data" / "github-projects.snapshot.json"
+    existing_snapshot = json.loads(snapshot_file.read_text(encoding="utf-8")) if snapshot_file.is_file() else {}
+    repos = dict(existing_snapshot.get("repos") or {})
+    repos["huiyeo/fixture-tool-released"] = {
+        "repo": "huiyeo/Fixture-Tool-Released",
+        "htmlUrl": "https://github.com/huiyeo/Fixture-Tool-Released",
+        "primaryLanguage": "Rust",
+        "licenseSpdx": "MIT",
+        "isArchived": False,
+        "pushedAt": "2026-12-18",
+        "latestRelease": {
+            "tagName": "v1.4.0",
+            "publishedAt": "2026-12-18",
+            "htmlUrl": "https://github.com/huiyeo/Fixture-Tool-Released/releases/tag/v1.4.0",
+            "assets": [
+                {
+                    "name": "FixtureTool-1.4.0-x64.zip",
+                    "downloadUrl": "https://github.com/huiyeo/Fixture-Tool-Released/releases/download/v1.4.0/FixtureTool-1.4.0-x64.zip",
+                    "size": 2457600,
+                    "kind": "archive",
+                },
+                {
+                    "name": "FixtureTool-1.4.0-setup.exe",
+                    "downloadUrl": "https://github.com/huiyeo/Fixture-Tool-Released/releases/download/v1.4.0/FixtureTool-1.4.0-setup.exe",
+                    "size": 4404019,
+                    "kind": "installer",
+                },
+            ],
+        },
+    }
+    repos["huiyeo/fixture-tool-norelease"] = {
+        "repo": "huiyeo/fixture-tool-norelease",
+        "htmlUrl": "https://github.com/huiyeo/fixture-tool-norelease",
+        "primaryLanguage": "Go",
+        "licenseSpdx": "Apache-2.0",
+        "isArchived": False,
+        "pushedAt": "2026-11-01",
+        "latestRelease": None,
+    }
+    fixture_snapshot = {
+        "schemaVersion": 1,
+        "syncedAt": "2026-12-18T12:00:00Z",
+        "repos": repos,
+    }
+    snapshot_file.write_text(json.dumps(fixture_snapshot, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     proc = subprocess.run(
         ["npx", "--no-install", "astro", "build"],

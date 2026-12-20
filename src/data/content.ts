@@ -1,11 +1,22 @@
 import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
+import rawSnapshot from './github-projects.snapshot.json';
+import { compareProjects, lookupRepoSnapshot, normalizeProject } from './projects-shared.mjs';
+import type { GithubProjectsSnapshot, NormalizedProject } from './projects-shared.mjs';
 
 /** Maximum number of published articles shown in the homepage Growing Culm section. */
 export const HOME_CULM_LIMIT = 5;
 
-/** Maximum total bamboo slats (published projects + trailing WIP placeholders) shown on the homepage. */
+/** Maximum number of published projects shown as bamboo slats on the homepage. */
 export const HOME_SLATS_LIMIT = 5;
+
+const githubSnapshot = rawSnapshot as unknown as GithubProjectsSnapshot;
+
+/** Normalized published project view model wrapping the raw Astro content entry. */
+export interface PublishedProject extends NormalizedProject {
+  readonly id: string;
+  readonly entry: CollectionEntry<'projects'>;
+}
 
 type Pinnable = { readonly order?: number | null };
 
@@ -23,9 +34,18 @@ export async function getPublishedArticles(): Promise<CollectionEntry<'articles'
   );
 }
 
-/** Published (non-draft) projects: pinned `order` ascending first, then newest `year` first. */
-export async function getPublishedProjects(): Promise<CollectionEntry<'projects'>[]> {
-  return (await getCollection('projects', ({ data }) => !data.draft)).sort(
-    byPinThen<CollectionEntry<'projects'>>((entry) => entry.data.year),
-  );
+/** Published (non-draft) projects normalized with synced GitHub snapshot metadata. */
+export async function getPublishedProjects(): Promise<PublishedProject[]> {
+  const entries = await getCollection('projects', ({ data }) => !data.draft);
+  return entries
+    .map((entry): PublishedProject => {
+      const repoSnapshot = lookupRepoSnapshot(githubSnapshot, entry.data.githubRepo);
+      const normalized = normalizeProject(entry.data, repoSnapshot);
+      return {
+        ...normalized,
+        id: entry.id,
+        entry,
+      };
+    })
+    .sort(compareProjects);
 }

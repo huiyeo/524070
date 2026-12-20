@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build or serve the Astro site in headless Chrome (SwiftShader WebGL) and capture 16 visual-audit PNGs."""
+"""Build or serve the Astro site in headless Chrome (SwiftShader WebGL) and capture 18 visual-audit PNGs."""
 
 from __future__ import annotations
 
@@ -42,6 +42,8 @@ OUTPUT_NAMES = (
     "admin_preview_article_split.png",
     "admin_preview_project_wide.png",
     "admin_preview_rich_media.png",
+    "admin_preview_project_tool_desktop.png",
+    "admin_preview_project_tool_mobile.png",
 )
 
 
@@ -122,7 +124,7 @@ def _wait_fonts(page) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Capture 16 production visual-audit screenshots across Bamboo Grove, archives, 404, /go/, and /admin/.")
+    parser = argparse.ArgumentParser(description="Capture 18 production visual-audit screenshots across Bamboo Grove, archives, 404, /go/, and /admin/.")
     parser.add_argument(
         "--out",
         default="/tmp/524070-visual-audit",
@@ -191,8 +193,8 @@ def main() -> int:
                 desktop.wait_for_timeout(450)
                 desktop.screenshot(path=str(out_dir / "home_desktop.png"))
 
-                # Scroll through steps, slats, and culm so animations sprout cleanly, then frame Slats + Culm
-                desktop.locator("#path").scroll_into_view_if_needed()
+                # Scroll through slats and culm so animations sprout cleanly, then frame Slats + Culm
+                desktop.locator("#works").scroll_into_view_if_needed()
                 desktop.wait_for_timeout(350)
                 desktop.locator("#notes").scroll_into_view_if_needed()
                 desktop.wait_for_timeout(350)
@@ -265,7 +267,7 @@ def main() -> int:
                 desktop.wait_for_timeout(300)
                 desktop.screenshot(path=str(out_dir / "articles_archive_desktop.png"))
 
-                # Project desktop: show header, 4-column specs, and Bamboo Spine TOC
+                # Project desktop: show dedicated project layout
                 if sample_project_slug:
                     desktop.goto(f"{base_url}/projects/{sample_project_slug}/", wait_until="networkidle")
                     _wait_fonts(desktop)
@@ -468,6 +470,82 @@ def main() -> int:
                 if admin_page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth"):
                     errors.append("admin_preview: rich media split preview has horizontal overflow")
                 admin_page.screenshot(path=str(out_dir / "admin_preview_rich_media.png"))
+
+                tool_project_entry = {
+                    "title": "Memory Optimizer",
+                    "foldedTitle": "内存整理",
+                    "summary": "面向 Windows 桌面的轻量常驻内存清理小工具，支持低开销托盘运行与一键释放工作集。",
+                    "githubRepo": "huiyeo/memory-optimizer",
+                    "role": "独立设计与开发",
+                    "stack": "C# · .NET · Win32",
+                    "pros": [
+                        "单文件轻量部署，常驻托盘内存占用极低",
+                        "支持自定义定时整理阈值与开机静默启动",
+                        "开源透明，无后台遥测或捆绑服务",
+                    ],
+                    "cons": [
+                        "仅面向 Windows 桌面环境，暂不支持 macOS / Linux",
+                        "清理工作集可能短暂触发前台应用重新换入内存页",
+                    ],
+                    "draft": False,
+                    "body": (
+                        "## 使用说明\n\n"
+                        "下载最新安装包后即可在系统托盘直接运行，无需额外配置外部运行时。\n"
+                    ),
+                }
+                tool_project_snapshot = {
+                    "schemaVersion": 1,
+                    "syncedAt": "2026-12-20T02:17:00Z",
+                    "repos": {
+                        "huiyeo/memory-optimizer": {
+                            "repo": "huiyeo/Memory-Optimizer",
+                            "htmlUrl": "https://github.com/huiyeo/Memory-Optimizer",
+                            "primaryLanguage": "C#",
+                            "licenseSpdx": "MIT",
+                            "isArchived": False,
+                            "pushedAt": "2026-12-18",
+                            "latestRelease": {
+                                "tagName": "v1.4.0",
+                                "publishedAt": "2026-12-18",
+                                "htmlUrl": "https://github.com/huiyeo/Memory-Optimizer/releases/tag/v1.4.0",
+                                "assets": [
+                                    {
+                                        "name": "MemoryOptimizer-1.4.0-x64.exe",
+                                        "downloadUrl": "https://github.com/huiyeo/Memory-Optimizer/releases/download/v1.4.0/MemoryOptimizer-1.4.0-x64.exe",
+                                        "size": 2_480_128,
+                                        "kind": "installer",
+                                    },
+                                    {
+                                        "name": "MemoryOptimizer-1.4.0-portable.zip",
+                                        "downloadUrl": "https://github.com/huiyeo/Memory-Optimizer/releases/download/v1.4.0/MemoryOptimizer-1.4.0-portable.zip",
+                                        "size": 1_842_000,
+                                        "kind": "archive",
+                                    },
+                                ],
+                            },
+                        }
+                    },
+                }
+                admin_page.set_viewport_size({"width": 1280, "height": 800})
+                admin_page.evaluate(
+                    """({ entry, snapshot }) => {
+                        const bp = window.__bambooPreview;
+                        const html = bp.render('projects', entry, snapshot);
+                        document.documentElement.innerHTML = `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${bp.css}</style></head><body><div class="bamboo-preview">${html}</div></body>`;
+                    }""",
+                    {"entry": tool_project_entry, "snapshot": tool_project_snapshot},
+                )
+                _wait_fonts(admin_page)
+                admin_page.wait_for_timeout(400)
+                if admin_page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth"):
+                    errors.append("admin_preview: tool project desktop preview has horizontal overflow")
+                admin_page.screenshot(path=str(out_dir / "admin_preview_project_tool_desktop.png"))
+
+                admin_page.set_viewport_size({"width": 390, "height": 844})
+                admin_page.wait_for_timeout(300)
+                if admin_page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth"):
+                    errors.append("admin_preview: tool project mobile preview has horizontal overflow")
+                admin_page.screenshot(path=str(out_dir / "admin_preview_project_tool_mobile.png"))
                 admin_page.close()
             finally:
                 browser.close()

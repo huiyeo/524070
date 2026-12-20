@@ -11,10 +11,10 @@ const archiveBranchHtml = renderCornerBranchSvg('archive-branch', { sway: false 
 const projects = await getPublishedProjects();
 
 const yearMap = new Map<string, typeof projects>();
-for (const entry of projects) {
-  const year = entry.data.year;
+for (const project of projects) {
+  const year = project.displayYear;
   const list = yearMap.get(year) ?? [];
-  list.push(entry);
+  list.push(project);
   yearMap.set(year, list);
 }
 const yearGroups = Array.from(yearMap.entries()).sort((a, b) => b[0].localeCompare(a[0]));
@@ -42,11 +42,11 @@ const archiveJsonLd = {
   mainEntity: {
     '@type': 'ItemList',
     numberOfItems: projects.length,
-    itemListElement: projects.map((entry, idx) => ({
+    itemListElement: projects.map((project, idx) => ({
       '@type': 'ListItem',
       position: idx + 1,
-      url: new URL(`/projects/${entry.id}/`, site.baseUrl).href,
-      name: entry.data.title,
+      url: new URL(`/projects/${project.id}/`, site.baseUrl).href,
+      name: project.title,
     })),
   },
 };
@@ -90,22 +90,31 @@ const archiveJsonLd = {
               <span class="archive-year-count">{items.length} 件</span>
             </div>
             <ul class="archive-list">
-              {items.map((entry) => (
-                <li class="archive-row">
-                  <a href={`/projects/${entry.id}/`} class="archive-row-link archive-project-link">
-                    <span class="archive-row-main archive-project-main">
-                      <span class="archive-project-head">
-                        <span class="archive-row-title font-serif">{entry.data.title}</span>
-                        {entry.data.order != null && <span class="archive-pin-text">· 置顶</span>}
-                        <span class="archive-status-text">· {entry.data.status}</span>
+              {items.map((project) => {
+                const statusBadge =
+                  project.displayStatus && project.displayStatus !== project.displayVersion
+                    ? project.displayStatus
+                    : undefined;
+                return (
+                  <li class="archive-row">
+                    <a href={`/projects/${project.id}/`} class="archive-row-link archive-project-link">
+                      <span class="archive-row-main archive-project-main">
+                        <span class="archive-project-head">
+                          <span class="archive-row-title font-serif">{project.title}</span>
+                          {project.order != null && <span class="archive-pin-text">· 置顶</span>}
+                          {project.displayVersion && (
+                            <span class="archive-status-text tabular-nums">· {project.displayVersion}</span>
+                          )}
+                          {statusBadge && <span class="archive-status-text">· {statusBadge}</span>}
+                        </span>
+                        <span class="archive-row-summary">{project.summary}</span>
+                        {project.displayStack && <span class="archive-project-stack">{project.displayStack}</span>}
                       </span>
-                      <span class="archive-row-summary">{entry.data.summary}</span>
-                      <span class="archive-project-stack">{entry.data.stack}</span>
-                    </span>
-                    <span class="archive-project-arrow" aria-hidden="true">↗</span>
-                  </a>
-                </li>
-              ))}
+                      <span class="archive-project-arrow" aria-hidden="true">↗</span>
+                    </a>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ))

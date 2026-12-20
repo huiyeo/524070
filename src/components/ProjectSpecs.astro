@@ -1,45 +1,33 @@
 ---
 export interface Props {
-  year: string;
-  role: string;
-  stack: string;
-  status: string;
-  linkUrl?: string;
-  linkLabel?: string;
+  version?: string;
+  year?: string;
+  role?: string;
+  stack?: string;
+  status?: string;
+  license?: string;
 }
 
-const { year, role, stack, status, linkUrl, linkLabel } = Astro.props;
-const isExternal = Boolean(linkUrl && /^https?:\/\//.test(linkUrl));
+const { version, year, role, stack, status, license } = Astro.props;
+
+const specs = [
+  { label: '版本', value: version?.trim() },
+  { label: '时间', value: year?.trim() },
+  { label: '定位', value: role?.trim() },
+  { label: '技术栈', value: stack?.trim() },
+  { label: '状态', value: status?.trim() },
+  { label: '协议', value: license?.trim() },
+].filter((item): item is { label: string; value: string } => Boolean(item.value));
 ---
-<dl class="project-specs tabular-nums">
-  <div class="spec-item">
-    <dt class="spec-label">时间</dt>
-    <dd class="spec-val">{year}</dd>
-  </div>
-  <div class="spec-item">
-    <dt class="spec-label">定位</dt>
-    <dd class="spec-val">{role}</dd>
-  </div>
-  <div class="spec-item">
-    <dt class="spec-label">技术栈</dt>
-    <dd class="spec-val">{stack}</dd>
-  </div>
-  <div class="spec-item">
-    <dt class="spec-label">状态</dt>
-    <dd class="spec-val">
-      <span>{status}</span>
-      {
-        linkUrl && (
-          <a
-            href={linkUrl}
-            class="spec-link"
-            target={isExternal ? '_blank' : undefined}
-            rel={isExternal ? 'noopener noreferrer' : undefined}
-          >
-            {linkLabel ?? linkUrl}
-          </a>
-        )
-      }
-    </dd>
-  </div>
-</dl>
+{
+  specs.length > 0 && (
+    <dl class="project-specs tabular-nums">
+      {specs.map((item) => (
+        <div class="spec-item">
+          <dt class="spec-label">{item.label}</dt>
+          <dd class="spec-val">{item.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}

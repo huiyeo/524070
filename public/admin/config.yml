@@ -61,7 +61,7 @@ collections:
   - name: projects
     label: 项目（竹简）
     label_singular: 项目
-    description: 首页「竹简」作品与独立项目页。未置顶的项目按年份倒序排列。
+    description: 首页「竹简」作品与独立项目页。工具型项目仅需填写标题、合拢标题、一句话用途与 GitHub 仓库，未置顶项目按最新 Release 或年份倒序排列。
     folder: src/content/projects
     extension: md
     format: frontmatter
@@ -70,18 +70,38 @@ collections:
     slug:
       editable: true
     preview_path: /projects/{{slug}}/
-    summary: '{{title}} · {{year}}{{draft | ternary(" · 草稿", "")}}'
+    summary: '{{title}}{{year | ternary(" · ", "")}}{{year}}{{draft | ternary(" · 草稿", "")}}'
     sortable_fields: [year, title]
     fields:
       - { name: title, label: 标题, widget: string }
-      - { name: subtitle, label: 副标题, widget: string }
       - { name: foldedTitle, label: 竹简合拢标题, widget: string, pattern: ['^.{1,6}$', '最多 6 个字'], hint: 竹简合拢时竖排显示的短标题，建议 4 个字 }
-      - { name: summary, label: 摘要, widget: text, hint: 显示在竹简展开面板中 }
-      - { name: year, label: 年份, widget: string, pattern: ['^\d{4}$', '请填写四位年份'] }
-      - { name: role, label: 角色, widget: string, hint: '例：设计 · 开发' }
-      - { name: stack, label: 技术栈, widget: string, hint: '例：Astro · CSS · Cloudflare Workers' }
-      - { name: status, label: 状态, widget: string, hint: '例：运行中' }
-      - { name: linkUrl, label: 外部链接, widget: string, required: false }
+      - { name: summary, label: 一句话用途, widget: text, hint: 显示在竹简展开面板、归档与项目页首屏 }
+      - name: githubRepo
+        label: GitHub 仓库
+        widget: string
+        required: false
+        pattern: ['^huiyeo/[A-Za-z0-9._-]+$', '格式需为 huiyeo/<repo>']
+        hint: '填写公开仓库坐标（如 huiyeo/Memory-Optimizer）后，定时任务自动同步最新版本与安装包'
+      - name: pros
+        label: 优点
+        label_singular: 优点
+        widget: list
+        required: false
+        hint: 展示在项目页首屏下方「优点」卡片，可留空
+        field: { name: item, label: 条目, widget: string }
+      - name: cons
+        label: 缺点与局限
+        label_singular: 缺点
+        widget: list
+        required: false
+        hint: 展示在项目页首屏下方「缺点与局限」卡片，可留空
+        field: { name: item, label: 条目, widget: string }
+      - { name: subtitle, label: 副标题, widget: string, required: false, hint: 叙述型项目可填，与一句话用途不同时展示在标题下方 }
+      - { name: year, label: 年份, widget: string, required: false, pattern: ['^\d{4}$', '请填写四位年份'], hint: 留空时工具型项目自动取最新 Release 或推送年份 }
+      - { name: role, label: 角色, widget: string, required: false, hint: '例：设计 · 开发' }
+      - { name: stack, label: 技术栈, widget: string, required: false, hint: '留空且已同步仓库时自动展示主语言与协议' }
+      - { name: status, label: 状态, widget: string, required: false, hint: '留空且已同步仓库时自动展示最新版本或归档状态' }
+      - { name: linkUrl, label: 外部链接, widget: string, required: false, pattern: ['^(https?://|/([^/].*)?)$', '需以 https://、http:// 或站内 / 开头'] }
       - { name: linkLabel, label: 链接文字, widget: string, required: false }
       - name: order
         label: 置顶序号
@@ -91,4 +111,4 @@ collections:
         required: false
         hint: 留空即按年份倒序；填写后置顶，数字越小越靠前
       - { name: draft, label: 草稿, widget: boolean, default: false, required: false }
-      - { name: body, label: 正文, widget: markdown }
+      - { name: body, label: 正文, widget: markdown, required: false, hint: '工具型项目可留空；正文中的标准 Markdown 脚注（[^1]）支持点击行内展开' }

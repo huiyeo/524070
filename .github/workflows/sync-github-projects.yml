@@ -1,0 +1,63 @@
+name: Sync GitHub Projects
+
+on:
+  schedule:
+    # Off-hour daily sync; GitHub pauses scheduled workflows after 60 days of repo inactivity.
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: sync-github-projects
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      # This repository uses SHA-256 Git objects; actions/checkout@v7+ is required.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Sync public GitHub project snapshot
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node scripts/sync-github-projects.mjs
+          node scripts/sync-github-projects.mjs --check
+      - name: Commit and push snapshot if changed
+        id: commit
+        run: |
+          if git diff --quiet -- src/data/github-projects.snapshot.json; then
+            echo "No snapshot changes detected."
+            echo "changed=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/data/github-projects.snapshot.json
+          git commit -m "chore(projects): sync GitHub releases snapshot"
+          git pull --rebase origin main
+          node scripts/sync-github-projects.mjs --check
+          git push origin HEAD:main
+          echo "changed=true" >> "${GITHUB_OUTPUT}"
+          echo "sha=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
+
+  publish:
+    needs: sync
+    if: needs.sync.outputs.changed == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+    with:
+      ref: ${{ needs.sync.outputs.sha }}
+      deploy: true

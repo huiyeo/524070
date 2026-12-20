@@ -310,7 +310,7 @@
 }
 
 .dappled-shadow.ds-right {
-  top: 780px;
+  top: 380px;
   right: -70px;
   width: 360px;
   height: 480px;
@@ -329,87 +329,6 @@
   letter-spacing: -0.015em;
   color: var(--ink-primary);
   margin-bottom: 36px;
-}
-
-/* ============================================================
-   SECTION 1: 步阶 (Stepping Stones — Now & Focus)
-   ============================================================ */
-.path-section {
-  scroll-margin-top: 88px;
-  margin-bottom: 124px;
-}
-
-.stepping-stones {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
-  align-items: start;
-}
-
-@media (max-width: 820px) {
-  .stepping-stones {
-    grid-template-columns: 1fr;
-    gap: 18px;
-  }
-}
-
-.stone-card {
-  position: relative;
-  background: var(--bg-panel);
-  border: 1px solid var(--border-paper);
-  border-radius: 18px 6px 18px 6px;
-  box-shadow: var(--shadow-paper);
-  padding: 30px 28px;
-  opacity: 1;
-  transform: none;
-  transition:
-    transform 0.6s var(--ease-out-expo),
-    opacity 0.55s ease,
-    border-color 0.22s var(--ease-out-expo),
-    box-shadow 0.22s var(--ease-out-expo),
-    background-color 0.22s var(--ease-out-expo);
-}
-
-html.js-enhanced .stone-card {
-  opacity: 0;
-  transform: translateY(20px);
-}
-
-html.js-enhanced .stone-card.in-view {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-@media (min-width: 821px) {
-  .stone-card:nth-child(2) {
-    margin-top: 32px;
-    background: var(--bg-tinted);
-  }
-
-  .stone-card:nth-child(3) {
-    margin-top: 14px;
-  }
-}
-
-.stone-card:hover,
-html.js-enhanced .stone-card.in-view:hover {
-  transform: translateY(-2px);
-  border-color: var(--border-ui);
-  box-shadow: var(--shadow-paper-hover);
-}
-
-.stone-title {
-  font-size: var(--text-body);
-  font-weight: 600;
-  line-height: 1.5;
-  margin-bottom: 12px;
-  color: var(--ink-primary);
-}
-
-.stone-body {
-  font-size: var(--text-body);
-  line-height: 1.85;
-  color: var(--ink-muted);
 }
 
 /* ============================================================
@@ -507,16 +426,6 @@ html.js-enhanced .stone-card.in-view:hover {
   .dappled-shadow,
   .dappled-shadow.ds-left,
   .dappled-shadow.ds-right {
-    transform: none;
-  }
-
-  .stone-card,
-  .stone-card:hover,
-  html.js-enhanced .stone-card,
-  html.js-enhanced .stone-card.in-view,
-  html.js-enhanced .stone-card.in-view:hover {
-    transition: none;
-    opacity: 1;
     transform: none;
   }
 }

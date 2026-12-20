@@ -1,0 +1,235 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import BambooEmblem from '../components/BambooEmblem.astro';
+import CodeCopyInit from '../components/CodeCopyInit.astro';
+import ProjectSpecs from '../components/ProjectSpecs.astro';
+import '../styles/reading.css';
+import '../styles/projects.css';
+import { site } from '../data/site';
+import { renderCornerBranchSvg } from '../data/bamboo-shared.mjs';
+import { formatAssetSize } from '../data/projects-shared.mjs';
+import type { NormalizedProject } from '../data/projects-shared.mjs';
+
+const cornerBranchHtml = renderCornerBranchSvg();
+
+export interface Props {
+  title: string;
+  description: string;
+  canonicalPath: string;
+  jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>;
+  project: NormalizedProject;
+  hasBody?: boolean;
+}
+
+const {
+  title,
+  description,
+  canonicalPath,
+  jsonLd,
+  project,
+  hasBody = false,
+} = Astro.props;
+
+const showSubtitle = Boolean(project.subtitle && project.subtitle !== project.summary);
+const specVersion = project.releaseTag;
+const specStack = project.stack ?? project.primaryLanguage;
+const specStatus =
+  project.displayStatus && project.displayStatus !== specVersion ? project.displayStatus : undefined;
+const specLicense = project.licenseSpdx;
+
+const primaryDownload = project.primaryDownload;
+const hasDirectAsset = Boolean(primaryDownload && primaryDownload.kind !== 'release-page');
+const hasReleasePage = Boolean(primaryDownload && primaryDownload.kind === 'release-page');
+const isExternalLink = Boolean(project.linkUrl && /^https?:\/\//.test(project.linkUrl));
+
+let downloadNote: string | undefined;
+if (hasDirectAsset && primaryDownload) {
+  downloadNote =
+    [
+      primaryDownload.name,
+      formatAssetSize(primaryDownload.size),
+      project.releaseDate ? `发布于 ${project.releaseDate}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ') || undefined;
+} else if (hasReleasePage) {
+  downloadNote =
+    [project.releaseDate ? `发布于 ${project.releaseDate}` : null, '请前往 GitHub Release 查看附件']
+      .filter(Boolean)
+      .join(' · ') || undefined;
+} else if (project.githubRepo) {
+  downloadNote = project.isSynced ? '暂无正式安装包' : '发布并同步后自动加载最新 Release 下载';
+}
+
+const hasActions = Boolean(primaryDownload || project.repoUrl || project.linkUrl || downloadNote);
+const hasVerdict = project.pros.length > 0 || project.cons.length > 0;
+const verdictClass =
+  project.pros.length > 0 && project.cons.length > 0
+    ? 'project-verdict'
+    : 'project-verdict project-verdict-single';
+---
+<BaseLayout
+  title={title}
+  description={description}
+  canonicalPath={canonicalPath}
+  jsonLd={jsonLd}
+>
+  <header class="site-header">
+    <div class="container reading-container">
+      <div class="nav-bar">
+        <a href="/" class="back-grove">
+          <span class="back-arrow" aria-hidden="true">←</span>
+          <span>回到竹林 · {site.domain}</span>
+        </a>
+        <a href="/projects/" class="nav-archive-link">
+          <span>全部作品</span>
+          <span class="nav-archive-arrow" aria-hidden="true">→</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container reading-container">
+    <section class="project-hero">
+      <Fragment set:html={cornerBranchHtml} />
+
+      <h1 class="project-title font-serif">{project.title}</h1>
+      {showSubtitle && <p class="project-subtitle">{project.subtitle}</p>}
+      <p class="project-summary">{project.summary}</p>
+
+      <ProjectSpecs
+        version={specVersion}
+        year={project.displayYear}
+        role={project.role}
+        stack={specStack}
+        status={specStatus}
+        license={specLicense}
+      />
+
+      {
+        hasActions && (
+          <div class="project-actions">
+            <div class="project-actions-row">
+              {hasDirectAsset && primaryDownload && (
+                <a
+                  href={primaryDownload.downloadUrl}
+                  class="project-btn project-btn-primary"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span>下载最新版本</span>
+                  {project.releaseTag && <span class="project-btn-ver tabular-nums">{project.releaseTag}</span>}
+                </a>
+              )}
+              {hasReleasePage && primaryDownload && (
+                <a
+                  href={primaryDownload.downloadUrl}
+                  class="project-btn project-btn-primary"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span>查看最新版本</span>
+                  {project.releaseTag && <span class="project-btn-ver tabular-nums">{project.releaseTag}</span>}
+                </a>
+              )}
+              {hasDirectAsset && project.releasesUrl && (
+                <a
+                  href={project.releasesUrl}
+                  class="project-btn project-btn-secondary"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  全部版本 ↗
+                </a>
+              )}
+              {project.repoUrl && (
+                <a
+                  href={project.repoUrl}
+                  class="project-btn project-btn-secondary"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {primaryDownload ? 'GitHub 仓库 ↗' : '查看 GitHub 源码 ↗'}
+                </a>
+              )}
+              {project.linkUrl && (
+                <a
+                  href={project.linkUrl}
+                  class="project-btn project-btn-secondary"
+                  target={isExternalLink ? '_blank' : undefined}
+                  rel={isExternalLink ? 'noopener noreferrer' : undefined}
+                >
+                  {project.linkLabel ?? project.linkUrl}
+                </a>
+              )}
+            </div>
+            {downloadNote && <p class="project-download-note tabular-nums">{downloadNote}</p>}
+          </div>
+        )
+      }
+    </section>
+
+    {
+      hasVerdict && (
+        <section class={verdictClass} aria-label="优缺点评估">
+          {project.pros.length > 0 && (
+            <div class="verdict-card verdict-pros">
+              <h2 class="verdict-heading font-serif">优点</h2>
+              <ul class="verdict-list">
+                {project.pros.map((item) => (
+                  <li>{item}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {project.cons.length > 0 && (
+            <div class="verdict-card verdict-cons">
+              <h2 class="verdict-heading font-serif">缺点与局限</h2>
+              <ul class="verdict-list">
+                {project.cons.map((item) => (
+                  <li>{item}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )
+    }
+
+    {
+      hasBody && (
+        <section class="project-body">
+          <article class="prose-sheet">
+            <div class="prose" id="prose-body">
+              <slot />
+            </div>
+          </article>
+        </section>
+      )
+    }
+
+    <footer class="grove-footer">
+      <div class="footer-brand">
+        <BambooEmblem width={26} height={30} />
+        <span class="tabular-nums">{site.copyright}</span>
+      </div>
+      <a href="/" class="back-grove">回到竹林 ↑</a>
+    </footer>
+  </main>
+
+  <CodeCopyInit />
+</BaseLayout>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('.project-body .sn-ref').forEach((ref) => {
+    const controlsId = ref.getAttribute('aria-controls');
+    const inline = controlsId ? document.getElementById(controlsId) : null;
+    if (!inline) return;
+    ref.addEventListener('click', () => {
+      const open = !inline.classList.contains('open');
+      inline.classList.toggle('open', open);
+      ref.classList.toggle('active', open);
+      ref.setAttribute('aria-expanded', String(open));
+    });
+  });
+</script>

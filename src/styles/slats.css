@@ -47,6 +47,17 @@
   transform: translateX(3px);
 }
 
+.slats-empty {
+  padding: 28px 24px;
+  border-radius: 12px;
+  background: var(--surface-paper-soft);
+  border: 1px dashed var(--border-ui);
+  font-size: var(--text-body);
+  line-height: 1.8;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
 /* Bamboo Scroll Container with two subtle horizontal weaving cords (韦编) */
 .bamboo-scroll-frame {
   position: relative;
@@ -287,6 +298,20 @@ html.js-enhanced .slat-open-inner {
   max-width: calc(100vw - 64px);
   height: 100%;
   padding: 56px 36px 28px;
+}
+
+@media (min-width: 821px) {
+  html.js-enhanced .bamboo-slat:only-child,
+  html.js-enhanced .bamboo-slat.is-open:only-child {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  html.js-enhanced .bamboo-slat:only-child .slat-open,
+  html.js-enhanced .bamboo-slat:only-child .slat-open-inner {
+    width: 100%;
+    max-width: 100%;
+  }
 }
 
 .slat-open-title {

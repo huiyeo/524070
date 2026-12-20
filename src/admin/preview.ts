@@ -1,5 +1,3 @@
-// /admin/ 预览接入：把站点样式与“所见即所发”的预览模板注册到 Sveltia CMS。
-// Sveltia 在 iframe 中渲染预览，注册后会自动重渲染，因此无需 CMS_MANUAL_INIT。
 import newsreader400 from '@fontsource/newsreader/400.css?inline';
 import newsreader500 from '@fontsource/newsreader/500.css?inline';
 import newsreader400Italic from '@fontsource/newsreader/400-italic.css?inline';
@@ -9,10 +7,13 @@ import tokensCss from '../styles/tokens.css?inline';
 import readingCss from '../styles/reading.css?inline';
 import projectsCss from '../styles/projects.css?inline';
 import previewCss from './preview.css?inline';
+import rawSnapshot from '../data/github-projects.snapshot.json';
+import type { GithubProjectsSnapshot } from '../data/projects-shared.mjs';
 import { buildArticleHtml, buildProjectHtml } from './preview-template.mjs';
 
 const WENKAI_CSS = 'https://cdn.staticfile.net/lxgw-wenkai-screen-webfont/1.7.0/style.min.css';
 const PREVIEW_DEBOUNCE_MS = 200;
+const githubSnapshot = rawSnapshot as unknown as GithubProjectsSnapshot;
 
 interface ImmutableLike {
   getIn(path: string[]): unknown;
@@ -42,38 +43,67 @@ declare global {
       registered: string[];
       debounceMs?: number;
       css?: string;
-      render?: (collection: string, data: Record<string, unknown>) => string;
+      render?: (
+        collection: string,
+        data: Record<string, unknown>,
+        snapshot?: GithubProjectsSnapshot | null,
+      ) => string;
       error?: string;
     };
   }
 }
 
-type Builder = (data: Record<string, unknown>) => string;
+type Builder = (data: Record<string, unknown>, snapshot?: GithubProjectsSnapshot | null) => string;
 
 const FIELDS: Record<string, readonly string[]> = {
   articles: ['title', 'date', 'category', 'summary', 'readingTime', 'draft', 'body'],
-  projects: ['title', 'subtitle', 'summary', 'year', 'role', 'stack', 'status', 'linkUrl', 'linkLabel', 'draft', 'body'],
+  projects: [
+    'title',
+    'foldedTitle',
+    'summary',
+    'githubRepo',
+    'pros',
+    'cons',
+    'subtitle',
+    'year',
+    'role',
+    'stack',
+    'status',
+    'linkUrl',
+    'linkLabel',
+    'draft',
+    'body',
+  ],
 };
 
 const BUILDERS: Record<string, Builder> = {
-  articles: buildArticleHtml,
-  projects: buildProjectHtml,
+  articles: (data) => buildArticleHtml(data),
+  projects: (data, snapshot) => buildProjectHtml(data, snapshot === undefined ? githubSnapshot : snapshot),
 };
 
-// 预览样式以 blob: URL 注入 iframe，blob 不能作为相对地址的基准，须把根相对的字体地址补全为绝对地址。
+// Sveltia injects raw preview styles as a blob: URL, which cannot resolve root-relative @fontsource URLs.
 function absolutizeUrls(css: string): string {
   return css.replace(/url\((['"]?)\/(?!\/)/g, `url($1${window.location.origin}/`);
+}
+
+function normalizePreviewValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(normalizePreviewValue);
+  }
+  if (value && typeof value === 'object' && typeof (value as { toJS?: () => unknown }).toJS === 'function') {
+    return (value as { toJS: () => unknown }).toJS();
+  }
+  return value;
 }
 
 function readData(entry: ImmutableLike, fields: readonly string[]): Record<string, unknown> {
   const data: Record<string, unknown> = {};
   for (const key of fields) {
-    data[key] = entry.getIn(['data', key]);
+    data[key] = normalizePreviewValue(entry.getIn(['data', key]));
   }
   return data;
 }
 
-// 预览 iframe 内的交互：锚点在 iframe 内滚动、外链新开页、站内链接不跳转；边注与线上一致可展开/高亮。
 function handlePreviewClick(event: MouseEvent): void {
   const target = event.target as Element | null;
   const doc = target?.ownerDocument;
@@ -84,8 +114,9 @@ function handlePreviewClick(event: MouseEvent): void {
     const num = ref.dataset.sn;
     const view = doc.defaultView;
     const isNarrow = view?.matchMedia('(max-width: 980px)').matches ?? false;
+    const isProjectBody = Boolean(ref.closest('.project-body'));
     const inline = doc.getElementById(ref.getAttribute('aria-controls') ?? '');
-    if (isNarrow && inline) {
+    if ((isNarrow || isProjectBody) && inline) {
       const open = !inline.classList.contains('open');
       inline.classList.toggle('open', open);
       ref.classList.toggle('active', open);
@@ -153,15 +184,15 @@ function register(cms: SveltiaCms): void {
     registered,
     debounceMs: PREVIEW_DEBOUNCE_MS,
     css: siteCss,
-    render: (collection, data) => {
+    render: (collection, data, snapshot) => {
       const build = BUILDERS[collection];
       if (!build) throw new Error(`Unknown collection: ${collection}`);
-      return build(data);
+      return build(data, snapshot);
     },
   };
 }
 
-// 主脚本（jsDelivr）同步加载，通常此时 CMS 已就绪；回退到 unpkg 时脚本异步插入，需等待其加载完成。
+// Primary Sveltia script loads synchronously from jsDelivr; unpkg fallback loads asynchronously.
 function whenCmsReady(callback: (cms: SveltiaCms) => void): void {
   const startedAt = Date.now();
   const tick = () => {
