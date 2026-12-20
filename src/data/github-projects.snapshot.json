@@ -1,5 +1,54 @@
 {
   "schemaVersion": 1,
-  "syncedAt": null,
-  "repos": {}
+  "syncedAt": "2026-12-20T13:40:06.289Z",
+  "repos": {
+    "huiyeo/cleansweep": {
+      "repo": "huiyeo/cleansweep",
+      "htmlUrl": "https://github.com/huiyeo/cleansweep",
+      "primaryLanguage": "TypeScript",
+      "licenseSpdx": "MIT",
+      "isArchived": false,
+      "pushedAt": "2026-12-07",
+      "latestRelease": {
+        "tagName": "v0.2.0",
+        "publishedAt": "2026-12-07",
+        "htmlUrl": "https://github.com/huiyeo/cleansweep/releases/tag/v0.2.0",
+        "assets": [
+          {
+            "name": "CleanSweep_0.2.0_x64_en-US.msi",
+            "downloadUrl": "https://github.com/huiyeo/cleansweep/releases/download/v0.2.0/CleanSweep_0.2.0_x64_en-US.msi",
+            "size": 3297280,
+            "kind": "installer"
+          },
+          {
+            "name": "CleanSweep_0.2.0_x64-setup.exe",
+            "downloadUrl": "https://github.com/huiyeo/cleansweep/releases/download/v0.2.0/CleanSweep_0.2.0_x64-setup.exe",
+            "size": 2205959,
+            "kind": "installer"
+          }
+        ]
+      }
+    },
+    "huiyeo/memoryoptimizer": {
+      "repo": "huiyeo/MemoryOptimizer",
+      "htmlUrl": "https://github.com/huiyeo/MemoryOptimizer",
+      "primaryLanguage": "Go",
+      "licenseSpdx": null,
+      "isArchived": false,
+      "pushedAt": "2026-12-19",
+      "latestRelease": {
+        "tagName": "v0.3.0",
+        "publishedAt": "2026-12-19",
+        "htmlUrl": "https://github.com/huiyeo/MemoryOptimizer/releases/tag/v0.3.0",
+        "assets": [
+          {
+            "name": "MemoryOptimizer.exe",
+            "downloadUrl": "https://github.com/huiyeo/MemoryOptimizer/releases/download/v0.3.0/MemoryOptimizer.exe",
+            "size": 3231744,
+            "kind": "installer"
+          }
+        ]
+      }
+    }
+  }
 }
