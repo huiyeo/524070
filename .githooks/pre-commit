@@ -10,14 +10,22 @@ if [[ -z "${staged_files}" ]]; then
 fi
 
 needs_build=0
+needs_sync_check=0
 py_files=()
 sh_files=()
+mjs_files=()
 
 while IFS= read -r file; do
   [[ -z "${file}" ]] && continue
   case "${file}" in
     *.py) py_files+=("${file}") ;;
     *.sh|.githooks/*) sh_files+=("${file}") ;;
+    *.mjs) mjs_files+=("${file}") ;;
+  esac
+  case "${file}" in
+    scripts/sync-github-projects.mjs|src/data/projects-shared.mjs|src/data/github-projects.snapshot.json)
+      needs_sync_check=1
+      ;;
   esac
   case "${file}" in
     tests/*|scripts/*|docs/*|.githooks/*|*.md) ;;
@@ -31,6 +39,14 @@ fi
 
 if [[ "${#sh_files[@]}" -gt 0 ]]; then
   bash -n "${sh_files[@]}"
+fi
+if [[ "${#mjs_files[@]}" -gt 0 ]]; then
+  for mjs_file in "${mjs_files[@]}"; do
+    node --check "${mjs_file}"
+  done
+fi
+if [[ "${needs_sync_check}" -eq 1 ]]; then
+  node "${ROOT}/scripts/sync-github-projects.mjs" --check
 fi
 if [[ "${#py_files[@]}" -gt 0 ]]; then
   python3 -m py_compile "${py_files[@]}"

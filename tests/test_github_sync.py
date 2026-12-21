@@ -621,6 +621,54 @@ class TestGitHubSyncAndPrivacyGuard(unittest.TestCase):
         self.assertNotIn("npm ci", sync_text)
         self.assertNotIn("playwright", sync_text.lower())
 
+    def test_check_sh_workflow_call_guard_rejects_misconfigurations(self):
+        check_sh = (REPO_ROOT / "scripts" / "check.sh").read_text(encoding="utf-8")
+        marker_start = "# 3. Verify GitHub workflows use actions/checkout@v7+"
+        marker_end = "# 4. Verify non-content code"
+        start = check_sh.index(marker_start)
+        end = check_sh.index(marker_end)
+        guard_code = "import re\nfrom pathlib import Path\n" + check_sh[start:end]
+
+        cases = [
+            (
+                "event-name-single-quote",
+                "on:\n  workflow_call:\njobs:\n  d:\n    if: github.event_name == 'workflow_call'\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          ref: ${{ inputs.ref || github.sha }}\n",
+                True,
+            ),
+            (
+                "event-name-double-quote",
+                'on:\n  workflow_call:\njobs:\n  d:\n    if: github.event_name == "workflow_call"\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          ref: ${{ inputs.ref || github.sha }}\n',
+                True,
+            ),
+            (
+                "missing-with-ref",
+                "on:\n  workflow_call:\njobs:\n  c:\n    steps:\n      - uses: actions/checkout@v7\n      - run: echo ok\n",
+                True,
+            ),
+            (
+                "valid-workflow-call",
+                "on:\n  workflow_call:\n    inputs:\n      ref:\n        type: string\njobs:\n  c:\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          ref: ${{ inputs.ref || github.sha }}\n",
+                False,
+            ),
+        ]
+
+        for label, wf_body, should_fail in cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
+                wf_dir = Path(tmp) / ".github" / "workflows"
+                wf_dir.mkdir(parents=True)
+                (wf_dir / "ci.yml").write_text(wf_body, encoding="utf-8")
+                res = subprocess.run(
+                    ["python3", "-c", guard_code],
+                    cwd=tmp,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                if should_fail:
+                    self.assertNotEqual(res.returncode, 0, msg=f"Expected failure for {label}")
+                else:
+                    self.assertEqual(res.returncode, 0, msg=res.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

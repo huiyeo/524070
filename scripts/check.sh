@@ -93,16 +93,51 @@ for shader_name, shader_body in shader_blocks.items():
                 raise SystemExit(f"Unguarded GLSL pow() base on {shader_name} line {idx}: {line.strip()}")
 
 # 3. Verify GitHub workflows use actions/checkout@v7+ (required by SHA-256 repo)
+#    and handle workflow_call safely (never check github.event_name == 'workflow_call',
+#    and require explicit ref: on every actions/checkout@ step in workflow_call workflows).
 workflows = sorted(Path(".github/workflows").glob("*.y*ml"))
 if not workflows:
     raise SystemExit("No GitHub workflow files found in .github/workflows/")
 for wf in workflows:
-    for idx, line in enumerate(wf.read_text(encoding="utf-8").splitlines(), 1):
+    wf_text = wf.read_text(encoding="utf-8")
+    wf_lines = wf_text.splitlines()
+    for idx, line in enumerate(wf_lines, 1):
         m = re.search(r"actions/checkout@v(\d+)", line)
         if m and int(m.group(1)) < 7:
             raise SystemExit(
                 f"{wf}:{idx} uses actions/checkout@v{m.group(1)}; SHA-256 repo requires @v7+"
             )
+        if re.search(r"github\.event_name\s*==\s*['\"]workflow_call['\"]", line):
+            raise SystemExit(
+                f"{wf}:{idx} checks github.event_name == 'workflow_call'; "
+                "reusable workflows preserve the caller's event_name, use inputs.<flag> instead"
+            )
+    if re.search(r"^\s*workflow_call\s*:", wf_text, re.M):
+        for idx, line in enumerate(wf_lines, 1):
+            if "uses: actions/checkout@" not in line:
+                continue
+            step_indent = len(line) - len(line.lstrip())
+            has_ref = False
+            in_with = False
+            for follow in wf_lines[idx:]:
+                stripped = follow.strip()
+                if not stripped or stripped.startswith("#"):
+                    continue
+                indent = len(follow) - len(follow.lstrip())
+                if indent <= step_indent or (indent == step_indent + 2 and stripped.startswith("- ")):
+                    break
+                if stripped.startswith("with:"):
+                    in_with = True
+                    continue
+                if in_with and re.match(r"^ref\s*:", stripped):
+                    has_ref = True
+                    break
+                if indent <= step_indent + 2 and in_with:
+                    in_with = False
+            if not has_ref:
+                raise SystemExit(
+                    f"{wf}:{idx} uses actions/checkout@ inside a workflow_call workflow without explicit with.ref"
+                )
 
 # 4. Verify non-content code, tests, and scripts never hardcode live CMS content route slugs
 route_re = re.compile(r"/(?:articles|projects)/([a-z0-9][a-z0-9-]*)/")
@@ -123,7 +158,35 @@ for root_dir in (Path("src"), Path("public"), Path("tests"), Path("scripts")):
                         "use dynamic content loading or a 'fixture-*' entry from get_shared_fixture_astro_site()"
                     )
 
-print(f"  GLSL ({len(shader_blocks)} shaders), workflow, and CMS-slug checks passed.")
+# 5. Verify Bamboo Grove GLOSSARY.md _Avoid_ terms stay out of design/ADR docs and UI source
+glossary_path = Path("GLOSSARY.md")
+if glossary_path.is_file():
+    glossary_section = glossary_path.read_text(encoding="utf-8").split("### 玻璃苔庭", 1)[0]
+    avoid_terms = []
+    for line in glossary_section.splitlines():
+        m = re.match(r"^_Avoid_:\s*(.+)$", line.strip())
+        if not m:
+            continue
+        raw = re.sub(r"（[^）]*）|\([^)]*\)", "", m.group(1))
+        for part in re.split(r"[、,，]", raw):
+            term = part.strip()
+            if term and re.search(r"[\u4e00-\u9fff]", term):
+                avoid_terms.append(term)
+    scan_targets = sorted(Path("docs/designs").glob("*.md")) + sorted(Path("docs/adr").glob("0007*.md"))
+    for root_dir in (Path("src/pages"), Path("src/components"), Path("src/layouts")):
+        if root_dir.is_dir():
+            for path in sorted(root_dir.rglob("*")):
+                if path.is_file() and path.suffix in {".astro", ".ts", ".js", ".mjs"}:
+                    scan_targets.append(path)
+    for path in scan_targets:
+        for idx, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            for term in avoid_terms:
+                if term in line:
+                    raise SystemExit(
+                        f"{path}:{idx} uses GLOSSARY.md _Avoid_ term '{term}': {line.strip()}"
+                    )
+
+print(f"  GLSL ({len(shader_blocks)} shaders), workflow, CMS-slug, and glossary guards passed.")
 PY
 node scripts/sync-github-projects.mjs --check
 

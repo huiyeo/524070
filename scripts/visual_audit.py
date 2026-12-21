@@ -537,6 +537,31 @@ def main() -> int:
                 )
                 _wait_fonts(admin_page)
                 admin_page.wait_for_timeout(400)
+                tool_dom = admin_page.evaluate(
+                    """() => {
+                        const primary = document.querySelector('a.project-btn.project-btn-primary');
+                        const ver = primary ? primary.querySelector('.project-btn-ver') : null;
+                        const verdict = document.querySelector('.project-verdict');
+                        const bodyText = document.body ? document.body.innerText : '';
+                        return {
+                            hasPrimaryDownload: Boolean(primary && primary.textContent.includes('下载最新版本')),
+                            versionText: ver ? ver.textContent.trim() : '',
+                            hasPros: Boolean(verdict && verdict.querySelector('.verdict-pros')),
+                            hasCons: Boolean(verdict && verdict.querySelector('.verdict-cons')),
+                            hasPendingPlaceholder: bodyText.includes('发布并同步后自动加载最新 Release 下载'),
+                        };
+                    }"""
+                )
+                if not tool_dom["hasPrimaryDownload"]:
+                    errors.append("admin_preview: tool project preview missing primary download button")
+                if tool_dom["versionText"] != "v1.4.0":
+                    errors.append(
+                        f"admin_preview: tool project preview expected version badge 'v1.4.0', got {tool_dom['versionText']!r}"
+                    )
+                if not (tool_dom["hasPros"] and tool_dom["hasCons"]):
+                    errors.append("admin_preview: tool project preview missing .project-verdict pros/cons cards")
+                if tool_dom["hasPendingPlaceholder"]:
+                    errors.append("admin_preview: tool project preview rendered unsynced placeholder unexpectedly")
                 if admin_page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth"):
                     errors.append("admin_preview: tool project desktop preview has horizontal overflow")
                 admin_page.screenshot(path=str(out_dir / "admin_preview_project_tool_desktop.png"))
