@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "syncedAt": "2026-12-20T13:40:06.289Z",
+  "syncedAt": "2026-12-24T08:56:22.345Z",
   "repos": {
     "huiyeo/cleansweep": {
       "repo": "huiyeo/cleansweep",
@@ -35,15 +35,15 @@
       "primaryLanguage": "Go",
       "licenseSpdx": null,
       "isArchived": false,
-      "pushedAt": "2026-12-19",
+      "pushedAt": "2026-12-23",
       "latestRelease": {
-        "tagName": "v0.3.0",
-        "publishedAt": "2026-12-19",
-        "htmlUrl": "https://github.com/huiyeo/MemoryOptimizer/releases/tag/v0.3.0",
+        "tagName": "v0.3.1",
+        "publishedAt": "2026-12-23",
+        "htmlUrl": "https://github.com/huiyeo/MemoryOptimizer/releases/tag/v0.3.1",
         "assets": [
           {
             "name": "MemoryOptimizer.exe",
-            "downloadUrl": "https://github.com/huiyeo/MemoryOptimizer/releases/download/v0.3.0/MemoryOptimizer.exe",
+            "downloadUrl": "https://github.com/huiyeo/MemoryOptimizer/releases/download/v0.3.1/MemoryOptimizer.exe",
             "size": 3231744,
             "kind": "installer"
           }
